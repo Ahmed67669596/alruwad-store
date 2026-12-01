@@ -69,7 +69,7 @@ export default function App() {
             <img alt="الرواد شوب" src="/brand/logo-v6.webp" />
             <div className="brand-name">
               الرواد شوب
-              <small>ALRUWAD SHOP</small>
+              <small>ALRWAD SHOP</small>
             </div>
           </div>
           <div className="header-spacer" />

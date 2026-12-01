@@ -125,7 +125,7 @@ export function Storefront({
       <div className="hero">
         <img alt="الرواد شوب" className="cover" src="/brand/cover-v6.webp" />
         <h1>
-          الرواد شوب <span>ALRUWAD SHOP</span>
+          الرواد شوب <span>ALRWAD SHOP</span>
         </h1>
         <p>
           تفعيل اشتراكات الذكاء الاصطناعي، شحن ألعاب وبطاقات رقمية، وسداد فواتير
@@ -249,7 +249,7 @@ export function Storefront({
           <a href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">ماسنجر الدعم</a>
           <a href="https://t.me/i249i" rel="noreferrer" target="_blank">تليجرام الدعم</a>
         </div>
-        <div className="muted">الرواد شوب — ALRUWAD SHOP</div>
+        <div className="muted">الرواد شوب — ALRWAD SHOP</div>
       </div>
     </>
   )
