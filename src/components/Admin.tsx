@@ -115,6 +115,7 @@ export function Admin() {
   const [codeSet, setCodeSet] = useState<boolean | null>(null)
   const [locked, setLocked] = useState(false)
   const [code, setCode] = useState('')
+  const [confirmCode, setConfirmCode] = useState('')
   const [newCode, setNewCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -336,6 +337,7 @@ export function Admin() {
       setRole('owner')
       setAuthed(true)
       setCode('')
+      setConfirmCode('')
       if (!codeSet) setCodeSet(true)
     } finally {
       setBusy(false)
@@ -784,14 +786,29 @@ export function Admin() {
           <label>{isOwnerMode && codeSet === false ? 'رمز أدمن جديد' : 'الرمز'}</label>
           <input
             onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && code.length >= (isOwnerMode && codeSet === false ? 8 : 1) && void handleLogin()}
+            onKeyDown={(e) => e.key === 'Enter' && code.length >= (isOwnerMode && codeSet === false ? 8 : 1) && !(isOwnerMode && codeSet === false && code !== confirmCode) && void handleLogin()}
             placeholder="••••••••"
             type="password"
             value={code}
           />
         </div>
+        {isOwnerMode && codeSet === false ? (
+          <div className="field" style={{ marginTop: 10 }}>
+            <label>أعد كتابة الرمز للتأكيد</label>
+            <input
+              onChange={(e) => setConfirmCode(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && code.length >= 8 && code === confirmCode && void handleLogin()}
+              placeholder="••••••••"
+              type="password"
+              value={confirmCode}
+            />
+            {confirmCode.length > 0 && code !== confirmCode ? (
+              <p className="error" style={{ marginTop: 6 }}>الرمزان غير متطابقين — أعد كتابتهما.</p>
+            ) : null}
+          </div>
+        ) : null}
         <div style={{ marginTop: 14 }}>
-          <button className="btn btn-primary btn-block" disabled={busy || code.length < (isOwnerMode && codeSet === false ? 8 : 1)} onClick={() => void handleLogin()}>
+          <button className="btn btn-primary btn-block" disabled={busy || code.length < (isOwnerMode && codeSet === false ? 8 : 1) || (isOwnerMode && codeSet === false && code !== confirmCode)} onClick={() => void handleLogin()}>
             {busy ? 'جارٍ التحقق…' : isOwnerMode && codeSet === false ? 'تعيين الرمز والدخول' : 'دخول'}
           </button>
         </div>
