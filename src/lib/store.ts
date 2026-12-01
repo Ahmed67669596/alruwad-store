@@ -28,21 +28,25 @@ export async function submitOrder(input: {
   totalSdg: number | null
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  // يولّد العميل معرّف الطلب بنفسه ويُدرجه دون طلب الصف راجعاً:
+  // دور المجهول لا يملك سياسة SELECT على الطلبات (وهي خاصة بالمالك/التاجر)،
+  // وطلب الإرجاع (.select) بعد الإدخال كان يرفضه RLS رغم نجاح الإدخال نفسه.
+  const id =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
   try {
-    const { data, error } = await supabase
-      .from('orders')
-      .insert({
-        customer_name: input.customerName,
-        customer_phone: input.customerPhone,
-        items: input.items,
-        total_usd: input.totalUsd,
-        total_sdg: input.totalSdg,
-        status: 'new',
-      })
-      .select('id')
-      .single()
-    if (error || !data) return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
-    return { ok: true, id: String((data as { id: unknown }).id) }
+    const { error } = await supabase.from('orders').insert({
+      id,
+      customer_name: input.customerName,
+      customer_phone: input.customerPhone,
+      items: input.items,
+      total_usd: input.totalUsd,
+      total_sdg: input.totalSdg,
+      status: 'new',
+    })
+    if (error) return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
+    return { ok: true, id }
   } catch {
     return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
   }
