@@ -1,6 +1,52 @@
 import { seedAnnouncements, seedCategories, seedProducts, seedSettings } from './seedData'
 import { supabase, supabaseConfigured } from './supabase'
-import type { Announcement, Category, Product, Settings } from './types'
+import type { Announcement, Category, Order, OrderItem, OrderStatus, Product, Settings } from './types'
+
+export function rowToOrder(r: Record<string, unknown>): Order {
+  const itemsRaw = (r.items as OrderItem[] | null) ?? []
+  return {
+    id: String(r.id),
+    customerName: String(r.customer_name ?? ''),
+    customerPhone: String(r.customer_phone ?? ''),
+    items: Array.isArray(itemsRaw) ? itemsRaw : [],
+    totalUsd: Number(r.total_usd ?? 0),
+    totalSdg: (r.total_sdg as number | null) ?? null,
+    status: (String(r.status ?? 'new') as OrderStatus) ?? 'new',
+    createdAt: String(r.created_at),
+  }
+}
+
+/**
+ * إرسال طلب جديد إلى قاعدة البيانات (المجهول مسموح له بالإدخال فقط).
+ * يرجع معرّف الطلب عند النجاح، أو رسالة خطأ عربية عند الفشل.
+ */
+export async function submitOrder(input: {
+  customerName: string
+  customerPhone: string
+  items: OrderItem[]
+  totalUsd: number
+  totalSdg: number | null
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .insert({
+        customer_name: input.customerName,
+        customer_phone: input.customerPhone,
+        items: input.items,
+        total_usd: input.totalUsd,
+        total_sdg: input.totalSdg,
+        status: 'new',
+      })
+      .select('id')
+      .single()
+    if (error || !data) return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
+    return { ok: true, id: String((data as { id: unknown }).id) }
+  } catch {
+    return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
+  }
+}
 
 export interface StoreData {
   products: Product[]
@@ -30,6 +76,7 @@ function rowToProduct(r: Record<string, unknown>): Product {
     featured: Boolean(r.featured),
     sortOrder: Number(r.sort_order ?? 0),
     waMessage: String(r.wa_message ?? ''),
+    ownerId: (r.owner_id as string | null) ?? null,
   }
 }
 

@@ -8,6 +8,7 @@ export function Storefront({
   categories,
   announcements,
   settings,
+  live,
   onOpenProduct,
   onGoCart,
 }: {
@@ -15,6 +16,7 @@ export function Storefront({
   categories: { key: string; name: string; blurb: string; sortOrder: number }[]
   announcements: { id: string; text: string }[]
   settings: Settings
+  live: boolean
   onOpenProduct: (slug: string) => void
   onGoCart: () => void
 }) {
@@ -48,6 +50,11 @@ export function Storefront({
 
   return (
     <>
+      {!live ? (
+        <div className="announce" style={{ background: '#451a03', color: '#fde68a' }}>
+          ⚠️ وضع عدم الاتصال — تعذّر الوصول لقاعدة البيانات الحية، والأسعار المعروضة قد تكون قديمة.
+        </div>
+      ) : null}
       {announcements.map((a) => (
         <div className="announce" key={a.id}>
           {a.text}

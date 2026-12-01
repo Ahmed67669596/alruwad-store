@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { formatSdg, formatUsd, messengerLink, priceLabel, usdToSdg, waLink } from '../lib/format'
-import type { CartLine, Product, Settings } from '../lib/types'
+import { submitOrder } from '../lib/store'
+import type { CartLine, OrderItem, Product, Settings } from '../lib/types'
 
 export function CartPage({
   lines,
@@ -28,6 +30,57 @@ export function CartPage({
     settings.exchangeRate != null ? totalUsd * settings.exchangeRate : null
   const hasUnpriced = lines.some((l) => bySlug.get(l.slug)?.priceUsd == null)
 
+  const [custName, setCustName] = useState('')
+  const [custPhone, setCustPhone] = useState('')
+  const [placing, setPlacing] = useState(false)
+  const [placedId, setPlacedId] = useState<string | null>(null)
+  const [placeError, setPlaceError] = useState('')
+
+  const phoneDigits = custPhone.replace(/[^\d]/g, '')
+  const canConfirm = custName.trim().length >= 2 && phoneDigits.length >= 9 && !placing
+
+  const confirmOrder = async () => {
+    if (!canConfirm) return
+    setPlacing(true)
+    setPlaceError('')
+    const items: OrderItem[] = lines
+      .map((l) => {
+        const p = bySlug.get(l.slug)
+        if (!p) return null
+        return {
+          product_id: p.id,
+          name: p.nameAr,
+          price_usd: p.priceUsd,
+          qty: l.qty,
+          note: l.note || undefined,
+        } as OrderItem
+      })
+      .filter((x): x is OrderItem => x !== null)
+    const res = await submitOrder({
+      customerName: custName.trim(),
+      customerPhone: phoneDigits,
+      items,
+      totalUsd,
+      totalSdg,
+    })
+    setPlacing(false)
+    if (!res.ok) {
+      setPlaceError(res.error)
+      return
+    }
+    setPlacedId(res.id)
+    onClear()
+  }
+
+  const placedWaMessage = (() => {
+    if (!placedId) return ''
+    const parts = [
+      `مرحباً الرواد ستور، أكدت طلباً من الموقع — رقم الطلب: #${placedId.slice(0, 8).toUpperCase()}`,
+      `الاسم: ${custName.trim()}`,
+    ]
+    return parts.join('\n')
+  })()
+
   const waMessage = (() => {
     const parts = ['مرحباً الرواد ستور، أريد طلب:']
     for (const l of lines) {
@@ -48,7 +101,22 @@ export function CartPage({
     <div className="detail">
       <button className="back-btn" onClick={onBack}>→ رجوع للمتجر</button>
       <h1 style={{ textAlign: 'right' }}>🛒 السلة</h1>
-      {lines.length === 0 ? (
+      {placedId ? (
+        <div className="panel">
+          <h3>✅ تم تأكيد طلبك</h3>
+          <p>
+            رقم الطلب: <b dir="ltr">#{placedId.slice(0, 8).toUpperCase()}</b>
+            <br />
+            احتفظ برقم الطلب — سنراسلك على واتساب للتأكيد والدفع.
+          </p>
+          <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, placedWaMessage)} rel="noreferrer" target="_blank">
+            إرسال الطلب عبر واتساب
+          </a>
+          <div style={{ marginTop: 10 }}>
+            <button className="btn btn-block" onClick={onBack}>متابعة التصفح</button>
+          </div>
+        </div>
+      ) : lines.length === 0 ? (
         <div className="empty">
           سلتك فارغة.
           <br />
@@ -112,6 +180,19 @@ export function CartPage({
             {hasUnpriced ? (
               <div><span>ملاحظة</span><b>بعض الأسعار تُؤكَّد في الخاص</b></div>
             ) : null}
+          </div>
+
+          <div className="panel" style={{ marginTop: 16 }}>
+            <h3>تأكيد الطلب</h3>
+            <p className="muted">أدخل اسمك ورقم واتساب ليتم تسجيل طلبك في المتجر، ثم أرسله عبر واتساب للتأكيد.</p>
+            {placeError ? <div className="error">{placeError}</div> : null}
+            <div className="form-grid two">
+              <div className="field"><label>الاسم *</label><input onChange={(e) => setCustName(e.target.value)} placeholder="اسمك الكامل" value={custName} /></div>
+              <div className="field"><label>رقم الواتساب *</label><input dir="ltr" inputMode="tel" onChange={(e) => setCustPhone(e.target.value)} placeholder="مثال: 2499XXXXXXXX" value={custPhone} /></div>
+            </div>
+            <button className="btn btn-primary btn-block" disabled={!canConfirm} onClick={() => void confirmOrder()} style={{ marginTop: 12 }}>
+              {placing ? 'جارٍ تأكيد الطلب…' : 'تأكيد الطلب'}
+            </button>
           </div>
 
           <div className="order-row">

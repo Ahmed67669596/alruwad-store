@@ -1,20 +1,61 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { adminClient, getAdminToken, setAdminToken, supabase, supabaseConfigured } from '../lib/supabase'
-import type { AdminLogEntry, Category, Product, Settings } from '../lib/types'
+import {
+  adminClient,
+  getAdminToken,
+  getMerchantSession,
+  merchantClient,
+  setAdminToken,
+  setMerchantSession,
+  supabase,
+  supabaseConfigured,
+  type MerchantSession,
+} from '../lib/supabase'
+import { rowToOrder } from '../lib/store'
+import type {
+  AdminLogEntry,
+  Category,
+  Merchant,
+  Order,
+  OrderStatus,
+  Product,
+  Settings,
+} from '../lib/types'
+import { ORDER_STATUS_LABELS } from '../lib/types'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
-type Tab = 'overview' | 'products' | 'categories' | 'announcements' | 'settings' | 'log' | 'code'
+type Role = 'owner' | 'merchant'
+type LoginMode = 'owner' | 'merchant'
+type OwnerTab =
+  | 'overview'
+  | 'products'
+  | 'categories'
+  | 'announcements'
+  | 'settings'
+  | 'orders'
+  | 'merchants'
+  | 'log'
+  | 'code'
+type MerchantTab = 'my-products' | 'my-orders'
 
 interface RpcResult {
   ok: boolean
   token?: string | null
+  merchant_id?: string | null
+  merchant_name?: string | null
+  id?: string | null
   error?: string | null
   locked_until?: string | null
   code_set?: boolean
 }
 
-async function callRpc(fn: string, args: Record<string, string>): Promise<RpcResult> {
-  if (!supabase) return { ok: false, error: 'Supabase غير مضبوطة' }
-  const { data, error } = await supabase.rpc(fn, args)
+async function callRpc(
+  fn: string,
+  args: Record<string, string>,
+  client?: SupabaseClient | null,
+): Promise<RpcResult> {
+  const c = client ?? supabase
+  if (!c) return { ok: false, error: 'Supabase غير مضبوطة' }
+  const { data, error } = await c.rpc(fn, args)
   if (error) return { ok: false, error: error.message }
   return (data as RpcResult) ?? { ok: false, error: 'لا يوجد رد' }
 }
@@ -36,24 +77,58 @@ const emptyProduct = (): Partial<Product> => ({
   featured: false,
   sortOrder: 0,
   waMessage: '',
+  ownerId: null,
 })
 
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024
+
+function mapProductRow(r: Record<string, unknown>): Product {
+  return {
+    id: String(r.id),
+    slug: String(r.slug),
+    nameAr: String(r.name_ar),
+    nameEn: (r.name_en as string | null) ?? null,
+    category: String(r.category),
+    catLabel: (r.cat_label as string | null) ?? null,
+    description: String(r.description ?? ''),
+    priceKind: (r.price_kind as Product['priceKind']) ?? 'exact',
+    priceUsd: (r.price_usd as number | null) ?? null,
+    priceNote: String(r.price_note ?? ''),
+    priceTag: (r.price_tag as string | null) ?? null,
+    imageUrl: (r.image_url as string | null) ?? null,
+    markClass: String(r.mark_class ?? 'generic'),
+    markLetter: (r.mark_letter as string | null) ?? null,
+    visible: Boolean(r.visible),
+    featured: Boolean(r.featured),
+    sortOrder: Number(r.sort_order ?? 0),
+    waMessage: String(r.wa_message ?? ''),
+    ownerId: (r.owner_id as string | null) ?? null,
+  }
+}
+
 export function Admin() {
-  const [codeSet, setCodeSet] = useState<boolean | null>(null)
-  const [lockedUntil, setLockedUntil] = useState<string | null>(null)
+  const [role, setRole] = useState<Role | null>(null)
   const [authed, setAuthed] = useState(false)
+  const [merchant, setMerchant] = useState<MerchantSession | null>(null)
+  const [mode, setMode] = useState<LoginMode>('owner')
+  const [codeSet, setCodeSet] = useState<boolean | null>(null)
+  const [locked, setLocked] = useState(false)
   const [code, setCode] = useState('')
   const [newCode, setNewCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState<Tab>('overview')
+  const [ownerTab, setOwnerTab] = useState<OwnerTab>('overview')
+  const [merchantTab, setMerchantTab] = useState<MerchantTab>('my-products')
 
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [announcements, setAnnouncements] = useState<{ id: string; text: string; active: boolean; sortOrder: number }[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
   const [log, setLog] = useState<AdminLogEntry[]>([])
+  const [orders, setOrders] = useState<Order[]>([])
+  const [merchants, setMerchants] = useState<Merchant[]>([])
   const [loading, setLoading] = useState(false)
 
   const [editProduct, setEditProduct] = useState<Partial<Product> | null>(null)
@@ -63,13 +138,50 @@ export function Admin() {
   const [newAnnText, setNewAnnText] = useState('')
   const [uploading, setUploading] = useState(false)
 
+  const [newMerchantName, setNewMerchantName] = useState('')
+  const [newMerchantPhone, setNewMerchantPhone] = useState('')
+  const [newMerchantCode, setNewMerchantCode] = useState('')
+  const [merchantCodeEdit, setMerchantCodeEdit] = useState<{ id: string; code: string } | null>(null)
+
+  /** العميل الحالي حسب الدور (مالك/تاجر) */
+  const roleClient = useCallback((): SupabaseClient | null => {
+    if (role === 'merchant') return merchantClient()
+    return adminClient()
+  }, [role])
+
   const checkStatus = useCallback(async () => {
     if (!supabaseConfigured || !supabase) return
     const { data } = await supabase.rpc('admin_status')
-    const st = (data ?? {}) as { code_set?: boolean; locked?: boolean; locked_until?: string | null }
+    const st = (data ?? {}) as { code_set?: boolean; locked?: boolean }
     setCodeSet(st.code_set ?? false)
-    setLockedUntil(st.locked_until ?? null)
-    if (getAdminToken()) setAuthed(true)
+    setLocked(st.locked ?? false)
+    // التحقق من الجلسة خادمياً بدل الثقة بـ localStorage
+    if (getAdminToken()) {
+      const client = adminClient()
+      if (client) {
+        const { data: v } = await client.rpc('admin_session_valid')
+        if ((v as { ok?: boolean } | null)?.ok) {
+          setRole('owner')
+          setAuthed(true)
+          return
+        }
+      }
+      setAdminToken(null)
+    }
+    const mSession = getMerchantSession()
+    if (mSession) {
+      const client = merchantClient()
+      if (client) {
+        const { data: v } = await client.rpc('merchant_session_valid')
+        if ((v as { ok?: boolean } | null)?.ok) {
+          setMerchant(mSession)
+          setRole('merchant')
+          setAuthed(true)
+          return
+        }
+      }
+      setMerchantSession(null)
+    }
   }, [])
 
   useEffect(() => {
@@ -81,37 +193,16 @@ export function Admin() {
     if (!client) return
     setLoading(true)
     try {
-      const [p, c, a, s, l] = await Promise.all([
+      const [p, c, a, s, l, o, m] = await Promise.all([
         client.from('products').select('*').order('sort_order'),
         client.from('categories').select('*').order('sort_order'),
         client.from('announcements').select('*').order('sort_order'),
         client.from('settings').select('key, value'),
         client.from('admin_log').select('*').order('created_at', { ascending: false }).limit(50),
+        client.from('orders').select('*').order('created_at', { ascending: false }).limit(100),
+        client.from('merchants').select('*').order('created_at', { ascending: true }),
       ])
-      if (p.data) {
-        setProducts(
-          (p.data as Record<string, unknown>[]).map((r) => ({
-            id: String(r.id),
-            slug: String(r.slug),
-            nameAr: String(r.name_ar),
-            nameEn: (r.name_en as string | null) ?? null,
-            category: String(r.category),
-            catLabel: (r.cat_label as string | null) ?? null,
-            description: String(r.description ?? ''),
-            priceKind: (r.price_kind as Product['priceKind']) ?? 'exact',
-            priceUsd: (r.price_usd as number | null) ?? null,
-            priceNote: String(r.price_note ?? ''),
-            priceTag: (r.price_tag as string | null) ?? null,
-            imageUrl: (r.image_url as string | null) ?? null,
-            markClass: String(r.mark_class ?? 'generic'),
-            markLetter: (r.mark_letter as string | null) ?? null,
-            visible: Boolean(r.visible),
-            featured: Boolean(r.featured),
-            sortOrder: Number(r.sort_order ?? 0),
-            waMessage: String(r.wa_message ?? ''),
-          })),
-        )
-      }
+      if (p.data) setProducts((p.data as Record<string, unknown>[]).map(mapProductRow))
       if (c.data) {
         setCategories(
           (c.data as Record<string, unknown>[]).map((r) => ({
@@ -152,14 +243,59 @@ export function Admin() {
           })),
         )
       }
+      if (o.data) setOrders((o.data as Record<string, unknown>[]).map(rowToOrder))
+      if (m.data) {
+        setMerchants(
+          (m.data as Record<string, unknown>[]).map((r) => ({
+            id: String(r.id),
+            name: String(r.name),
+            phone: (r.phone as string | null) ?? null,
+            active: Boolean(r.active),
+            createdAt: String(r.created_at),
+          })),
+        )
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const loadMerchant = useCallback(async () => {
+    const client = merchantClient()
+    if (!client) return
+    setLoading(true)
+    try {
+      const [p, c] = await Promise.all([
+        client.from('products').select('*').order('sort_order'),
+        client.from('categories').select('*').order('sort_order'),
+      ])
+      if (p.data) setProducts((p.data as Record<string, unknown>[]).map(mapProductRow))
+      if (c.data) {
+        setCategories(
+          (c.data as Record<string, unknown>[]).map((r) => ({
+            key: String(r.key),
+            name: String(r.name),
+            blurb: String(r.blurb ?? ''),
+            sortOrder: Number(r.sort_order ?? 0),
+          })),
+        )
+      }
+      const { data, error } = await client.rpc('merchant_orders')
+      if (!error && data) {
+        const res = data as { ok?: boolean; orders?: Record<string, unknown>[]; error?: string }
+        if (res.ok && Array.isArray(res.orders)) setOrders(res.orders.map(rowToOrder))
+        else if (res.error) setError(res.error)
+      }
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    if (authed) void loadAll()
-  }, [authed, loadAll])
+    if (!authed) return
+    if (role === 'owner') void loadAll()
+    else if (role === 'merchant') void loadMerchant()
+  }, [authed, role, loadAll, loadMerchant])
 
   const logAction = useCallback(async (action: string, detail: string) => {
     const client = adminClient()
@@ -171,13 +307,33 @@ export function Admin() {
     setBusy(true)
     setError('')
     try {
-      const res = codeSet ? await callRpc('verify_admin_code', { p_code: code }) : await callRpc('set_admin_code', { p_code: code })
+      if (mode === 'merchant') {
+        const res = await callRpc('verify_merchant_code', { p_code: code })
+        if (!res.ok || !res.token || !res.merchant_id) {
+          setError(res.error ?? 'رمز التاجر غير صحيح')
+          return
+        }
+        const session: MerchantSession = {
+          token: res.token,
+          id: res.merchant_id,
+          name: res.merchant_name ?? '',
+        }
+        setMerchantSession(session)
+        setMerchant(session)
+        setRole('merchant')
+        setAuthed(true)
+        setCode('')
+        return
+      }
+      const res = codeSet
+        ? await callRpc('verify_admin_code', { p_code: code })
+        : await callRpc('set_admin_code', { p_code: code })
       if (!res.ok || !res.token) {
         setError(res.error ?? 'رمز غير صحيح')
-        if (res.locked_until) setLockedUntil(res.locked_until)
         return
       }
       setAdminToken(res.token)
+      setRole('owner')
       setAuthed(true)
       setCode('')
       if (!codeSet) setCodeSet(true)
@@ -186,9 +342,22 @@ export function Admin() {
     }
   }
 
-  const logout = () => {
-    setAdminToken(null)
-    setAuthed(false)
+  const logout = async () => {
+    try {
+      if (role === 'merchant') {
+        const s = getMerchantSession()
+        if (s) await callRpc('merchant_logout', { p_token: s.token })
+        setMerchantSession(null)
+        setMerchant(null)
+      } else {
+        const t = getAdminToken()
+        if (t) await callRpc('admin_logout', { p_token: t })
+        setAdminToken(null)
+      }
+    } finally {
+      setRole(null)
+      setAuthed(false)
+    }
   }
 
   const stats = useMemo(() => {
@@ -204,8 +373,22 @@ export function Admin() {
     }
   }, [products])
 
+  /** منتجات التاجر الحالي فقط (التاجر لا يرى منتجات غيره في لوحته) */
+  const myProducts = useMemo(
+    () => (role === 'merchant' && merchant ? products.filter((p) => p.ownerId === merchant.id) : products),
+    [products, role, merchant],
+  )
+
+  const merchantName = useCallback(
+    (ownerId: string | null | undefined) => {
+      if (!ownerId) return 'المتجر'
+      return merchants.find((m) => m.id === ownerId)?.name ?? 'تاجر محذوف'
+    },
+    [merchants],
+  )
+
   const saveProduct = async () => {
-    const client = adminClient()
+    const client = roleClient()
     if (!client || !editProduct) return
     setBusy(true)
     setError('')
@@ -228,6 +411,8 @@ export function Admin() {
         featured: editProduct.featured ?? false,
         sort_order: editProduct.sortOrder ?? 0,
         wa_message: editProduct.waMessage ?? '',
+        // التاجر يملك منتجاته دائماً؛ المالك يختار من القائمة
+        owner_id: role === 'merchant' ? merchant?.id ?? null : (editProduct.ownerId ?? null),
       }
       if (!row.slug || !row.name_ar) {
         setError('اسم المنتج والـ slug مطلوبان')
@@ -236,15 +421,16 @@ export function Admin() {
       if (editProduct.id) {
         const { error: e } = await client.from('products').update(row).eq('id', editProduct.id)
         if (e) throw new Error(e.message)
-        await logAction('تعديل منتج', row.name_ar)
+        if (role === 'owner') await logAction('تعديل منتج', row.name_ar)
       } else {
         const { error: e } = await client.from('products').insert(row)
         if (e) throw new Error(e.message)
-        await logAction('إضافة منتج', row.name_ar)
+        if (role === 'owner') await logAction('إضافة منتج', row.name_ar)
       }
       setEditProduct(null)
       setNotice('تم حفظ المنتج')
-      await loadAll()
+      if (role === 'owner') await loadAll()
+      else await loadMerchant()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'حدث خطأ')
     } finally {
@@ -253,39 +439,51 @@ export function Admin() {
   }
 
   const deleteProduct = async (p: Product) => {
-    const client = adminClient()
+    const client = roleClient()
     if (!client) return
     if (!confirm(`حذف المنتج «${p.nameAr}» نهائياً؟`)) return
     await client.from('products').delete().eq('id', p.id)
-    await logAction('حذف منتج', p.nameAr)
-    await loadAll()
+    if (role === 'owner') await logAction('حذف منتج', p.nameAr)
+    if (role === 'owner') await loadAll()
+    else await loadMerchant()
   }
 
   const toggleVisibility = async (p: Product) => {
-    const client = adminClient()
+    const client = roleClient()
     if (!client) return
     await client.from('products').update({ visible: !p.visible }).eq('id', p.id)
-    await logAction(p.visible ? 'إخفاء منتج' : 'إظهار منتج', p.nameAr)
-    await loadAll()
+    if (role === 'owner') await logAction(p.visible ? 'إخفاء منتج' : 'إظهار منتج', p.nameAr)
+    if (role === 'owner') await loadAll()
+    else await loadMerchant()
   }
 
   const toggleFeatured = async (p: Product) => {
-    const client = adminClient()
+    const client = roleClient()
     if (!client) return
     await client.from('products').update({ featured: !p.featured }).eq('id', p.id)
-    await logAction(p.featured ? 'إلغاء تمييز منتج' : 'تمييز منتج', p.nameAr)
-    await loadAll()
+    if (role === 'owner') await logAction(p.featured ? 'إلغاء تمييز منتج' : 'تمييز منتج', p.nameAr)
+    if (role === 'owner') await loadAll()
+    else await loadMerchant()
   }
 
   const uploadImage = async (file: File) => {
-    const client = adminClient()
+    const client = roleClient()
     if (!client || !editProduct) return
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setError('صيغة الصورة غير مدعومة — استخدم JPG أو PNG أو WebP فقط')
+      return
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError('حجم الصورة كبير — الحد الأقصى 2 ميغابايت')
+      return
+    }
     setUploading(true)
     try {
-      const ext = file.name.split('.').pop() ?? 'webp'
-      const path = `${editProduct.slug || 'product'}-${Date.now()}.${ext}`
+      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${crypto.randomUUID()}.${ext}`
       const { error: e } = await client.storage.from('product-images').upload(path, file, {
         cacheControl: '3600',
+        contentType: file.type,
         upsert: false,
       })
       if (e) throw new Error(e.message)
@@ -293,7 +491,10 @@ export function Admin() {
       setEditProduct({ ...editProduct, imageUrl: data.publicUrl })
       setNotice('تم رفع الصورة — احفظ المنتج لتأكيدها')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'فشل رفع الصورة')
+      setError(
+        'تعذّر رفع الصورة مباشرةً — يمكنك لصق رابط صورة في الحقل أعلاه. ' +
+          (e instanceof Error ? e.message : ''),
+      )
     } finally {
       setUploading(false)
     }
@@ -407,17 +608,138 @@ export function Admin() {
   }
 
   const changeCode = async () => {
+    const client = adminClient()
+    if (!client) return
     setBusy(true)
     setError('')
     try {
-      const res = await callRpc('change_admin_code', { p_current: code, p_new: newCode })
+      // تغيير الرمز يتطلب جلسة أدمن صالحة (يُرسل التوكن في الترويسة)
+      const { data, error: e } = await client.rpc('change_admin_code', { p_current: code, p_new: newCode })
+      if (e) {
+        setError(e.message)
+        return
+      }
+      const res = (data ?? {}) as RpcResult
       if (!res.ok) {
         setError(res.error ?? 'تعذر تغيير الرمز')
         return
       }
-      setNotice('تم تغيير رمز الأدمن — استخدم الرمز الجديد في المرة القادمة')
+      // كل الجلسات أُبطلت خادمياً — يجب تسجيل الدخول من جديد بالرمز الجديد
+      setAdminToken(null)
+      setRole(null)
+      setAuthed(false)
       setCode('')
       setNewCode('')
+      setNotice('تم تغيير رمز الأدمن — سجّل الدخول بالرمز الجديد')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setOrderStatus = async (orderId: string, status: OrderStatus) => {
+    const client = roleClient()
+    if (!client) return
+    setError('')
+    const { data, error: e } = await client.rpc('update_order_status', { p_order: orderId, p_status: status })
+    if (e) {
+      setError(e.message)
+      return
+    }
+    const res = (data ?? {}) as RpcResult
+    if (!res.ok) {
+      setError(res.error ?? 'تعذر تحديث حالة الطلب')
+      return
+    }
+    setNotice('تم تحديث حالة الطلب')
+    if (role === 'owner') await loadAll()
+    else await loadMerchant()
+  }
+
+  const createMerchant = async () => {
+    const client = adminClient()
+    if (!client) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data, error: e } = await client.rpc('create_merchant', {
+        p_name: newMerchantName.trim(),
+        p_phone: newMerchantPhone.trim(),
+        p_code: newMerchantCode,
+      })
+      if (e) {
+        setError(e.message)
+        return
+      }
+      const res = (data ?? {}) as RpcResult
+      if (!res.ok) {
+        setError(res.error ?? 'تعذر إضافة التاجر')
+        return
+      }
+      await logAction('إضافة تاجر', newMerchantName.trim())
+      setNewMerchantName('')
+      setNewMerchantPhone('')
+      setNewMerchantCode('')
+      setNotice('تمت إضافة التاجر — أعطه رمزه ليدخل لوحته')
+      await loadAll()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const toggleMerchantActive = async (m: Merchant) => {
+    const client = adminClient()
+    if (!client) return
+    const { error: e } = await client.from('merchants').update({ active: !m.active }).eq('id', m.id)
+    if (e) {
+      setError(e.message)
+      return
+    }
+    await logAction(m.active ? 'إيقاف تاجر' : 'تفعيل تاجر', m.name)
+    await loadAll()
+  }
+
+  const deleteMerchant = async (m: Merchant) => {
+    const client = adminClient()
+    if (!client) return
+    const owned = products.filter((p) => p.ownerId === m.id).length
+    if (
+      !confirm(
+        owned > 0
+          ? `حذف التاجر «${m.name}»؟ منتجاته (${owned}) ستصبح منتجات المتجر (بدون مالك).`
+          : `حذف التاجر «${m.name}» نهائياً؟`,
+      )
+    )
+      return
+    const { error: e } = await client.from('merchants').delete().eq('id', m.id)
+    if (e) {
+      setError(e.message)
+      return
+    }
+    await logAction('حذف تاجر', m.name)
+    await loadAll()
+  }
+
+  const changeMerchantCode = async () => {
+    const client = adminClient()
+    if (!client || !merchantCodeEdit) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data, error: e } = await client.rpc('change_merchant_code', {
+        p_merchant: merchantCodeEdit.id,
+        p_new: merchantCodeEdit.code,
+      })
+      if (e) {
+        setError(e.message)
+        return
+      }
+      const res = (data ?? {}) as RpcResult
+      if (!res.ok) {
+        setError(res.error ?? 'تعذر تغيير رمز التاجر')
+        return
+      }
+      setMerchantCodeEdit(null)
+      setNotice('تم تغيير رمز التاجر')
     } finally {
       setBusy(false)
     }
@@ -436,42 +758,183 @@ export function Admin() {
   }
 
   if (!authed) {
+    const isOwnerMode = mode === 'owner'
     return (
       <div className="admin" style={{ maxWidth: 480 }}>
-        <h1>🔐 دخول الأدمن</h1>
+        <h1>🔐 دخول لوحة التحكم</h1>
+        <div className="admin-tabs" style={{ marginBottom: 14 }}>
+          <button className={`admin-tab ${isOwnerMode ? 'active' : ''}`} onClick={() => setMode('owner')}>
+            مالك المتجر
+          </button>
+          <button className={`admin-tab ${!isOwnerMode ? 'active' : ''}`} onClick={() => setMode('merchant')}>
+            تاجر
+          </button>
+        </div>
         <p className="muted">
-          {codeSet === false
-            ? 'هذه أول مرة — اختر رمز أدمن خاصاً بك (4 أحرف على الأقل). احفظه جيداً، فهو مفتاح اللوحة.'
-            : 'أدخل رمز الأدمن للمتابعة.'}
+          {isOwnerMode
+            ? codeSet === false
+              ? 'هذه أول مرة — اختر رمز أدمن خاصاً بك (8 أحرف على الأقل، وتجنب الرموز السهلة). احفظه جيداً، فهو مفتاح اللوحة.'
+              : 'أدخل رمز الأدمن للمتابعة.'
+            : 'أدخل رمز التاجر الذي أعطاك إياه مالك المتجر.'}
         </p>
-        {lockedUntil ? (
-          <div className="error">اللوحة مقفلة مؤقتاً بعد محاولات خاطئة — حتى {new Date(lockedUntil).toLocaleString('ar')}</div>
-        ) : null}
+        {locked && isOwnerMode ? <div className="error">اللوحة مقفلة مؤقتاً بعد محاولات خاطئة — حاول لاحقاً.</div> : null}
         {error ? <div className="error">{error}</div> : null}
+        {notice ? <div className="success">{notice}</div> : null}
         <div className="field">
-          <label>{codeSet === false ? 'رمز أدمن جديد' : 'رمز الأدمن'}</label>
+          <label>{isOwnerMode && codeSet === false ? 'رمز أدمن جديد' : 'الرمز'}</label>
           <input
             onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && code.length >= 4 && void handleLogin()}
-            placeholder="••••"
+            onKeyDown={(e) => e.key === 'Enter' && code.length >= 8 && void handleLogin()}
+            placeholder="••••••••"
             type="password"
             value={code}
           />
         </div>
         <div style={{ marginTop: 14 }}>
-          <button className="btn btn-primary btn-block" disabled={busy || code.length < 4} onClick={() => void handleLogin()}>
-            {busy ? 'جارٍ التحقق…' : codeSet === false ? 'تعيين الرمز والدخول' : 'دخول'}
+          <button className="btn btn-primary btn-block" disabled={busy || code.length < 8} onClick={() => void handleLogin()}>
+            {busy ? 'جارٍ التحقق…' : isOwnerMode && codeSet === false ? 'تعيين الرمز والدخول' : 'دخول'}
           </button>
         </div>
+        <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
+          الرمز 8 أحرف على الأقل. بعد 5 محاولات خاطئة تُقفل اللوحة مؤقتاً.
+        </p>
       </div>
     )
   }
 
+  // ---------- لوحة التاجر ----------
+  if (role === 'merchant' && merchant) {
+    return (
+      <div className="admin">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h1>لوحة التاجر — {merchant.name}</h1>
+          <button className="btn btn-sm" onClick={() => void logout()}>تسجيل الخروج</button>
+        </div>
+        {notice ? <div className="success">{notice}</div> : null}
+        {error ? <div className="error">{error}</div> : null}
+
+        <div className="admin-tabs">
+          {(
+            [
+              ['my-products', 'منتجاتي'],
+              ['my-orders', `طلباتي (${orders.length})`],
+            ] as [MerchantTab, string][]
+          ).map(([t, label]) => (
+            <button className={`admin-tab ${merchantTab === t ? 'active' : ''}`} key={t} onClick={() => setMerchantTab(t)}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {loading ? <p className="muted">جارٍ التحميل…</p> : null}
+
+        {merchantTab === 'my-products' && (
+          <div>
+            <button
+              className="btn btn-primary"
+              onClick={() => setEditProduct({ ...emptyProduct(), category: categories[0]?.key ?? 'other' })}
+              style={{ marginBottom: 12 }}
+            >
+              + إضافة منتج جديد
+            </button>
+            {editProduct ? (
+              <div className="panel">
+                <h3>{editProduct.id ? 'تعديل منتج' : 'منتج جديد'}</h3>
+                <div className="form-grid two">
+                  <div className="field"><label>الاسم بالعربي *</label><input onChange={(e) => setEditProduct({ ...editProduct, nameAr: e.target.value })} value={editProduct.nameAr ?? ''} /></div>
+                  <div className="field"><label>الاسم بالإنجليزي</label><input onChange={(e) => setEditProduct({ ...editProduct, nameEn: e.target.value })} value={editProduct.nameEn ?? ''} /></div>
+                  <div className="field"><label>الـ slug *</label><input dir="ltr" onChange={(e) => setEditProduct({ ...editProduct, slug: e.target.value })} value={editProduct.slug ?? ''} /></div>
+                  <div className="field">
+                    <label>التصنيف</label>
+                    <select onChange={(e) => setEditProduct({ ...editProduct, category: e.target.value })} value={editProduct.category ?? ''}>
+                      {categories.map((c) => (
+                        <option key={c.key} value={c.key}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field"><label>نوع السعر</label>
+                    <select onChange={(e) => setEditProduct({ ...editProduct, priceKind: e.target.value as Product['priceKind'] })} value={editProduct.priceKind ?? 'exact'}>
+                      <option value="exact">سعر ثابت</option>
+                      <option value="from">ابتداءً من</option>
+                      <option value="approx">حوالي</option>
+                    </select>
+                  </div>
+                  <div className="field"><label>السعر بالدولار (فارغ = حسب الفئة)</label><input inputMode="decimal" onChange={(e) => setEditProduct({ ...editProduct, priceUsd: e.target.value ? Number(e.target.value) : null })} type="number" value={editProduct.priceUsd ?? ''} /></div>
+                  <div className="field"><label>ملاحظة السعر (مثال: شهرياً)</label><input onChange={(e) => setEditProduct({ ...editProduct, priceNote: e.target.value })} value={editProduct.priceNote ?? ''} /></div>
+                  <div className="field"><label>شارة السعر</label><input onChange={(e) => setEditProduct({ ...editProduct, priceTag: e.target.value })} value={editProduct.priceTag ?? ''} /></div>
+                  <div className="field"><label>حرف الشعار (عند غياب الصورة)</label><input onChange={(e) => setEditProduct({ ...editProduct, markLetter: e.target.value })} value={editProduct.markLetter ?? ''} /></div>
+                  <div className="field"><label>ترتيب العرض</label><input inputMode="numeric" onChange={(e) => setEditProduct({ ...editProduct, sortOrder: Number(e.target.value) || 0 })} type="number" value={editProduct.sortOrder ?? 0} /></div>
+                </div>
+                <div className="field"><label>الوصف</label><textarea onChange={(e) => setEditProduct({ ...editProduct, description: e.target.value })} rows={3} value={editProduct.description ?? ''} /></div>
+                <div className="field"><label>رسالة الواتساب الجاهزة</label><textarea onChange={(e) => setEditProduct({ ...editProduct, waMessage: e.target.value })} rows={2} value={editProduct.waMessage ?? ''} /></div>
+                <div className="field">
+                  <label>صورة المنتج</label>
+                  <input onChange={(e) => setEditProduct({ ...editProduct, imageUrl: e.target.value })} placeholder="رابط صورة (أو ارفع من جهازك بالأسفل)" value={editProduct.imageUrl ?? ''} />
+                  <div style={{ marginTop: 8 }}>
+                    <label className="btn btn-sm" style={{ display: 'inline-flex' }}>
+                      {uploading ? 'جارٍ الرفع…' : 'رفع صورة من الجهاز'}
+                      <input
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        onChange={(e) => {
+                          const f = e.target.files?.[0]
+                          if (f) void uploadImage(f)
+                        }}
+                        type="file"
+                      />
+                    </label>
+                    <span className="muted" style={{ marginRight: 8, fontSize: 12 }}>JPG أو PNG أو WebP — حد أقصى 2 ميغابايت</span>
+                  </div>
+                  {editProduct.imageUrl ? <img alt="معاينة" src={editProduct.imageUrl} style={{ maxWidth: 160, marginTop: 8, borderRadius: 12 }} /> : null}
+                </div>
+                <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                  <label className="checkbox-row"><input checked={editProduct.visible ?? true} onChange={(e) => setEditProduct({ ...editProduct, visible: e.target.checked })} type="checkbox" /> ظاهر في المتجر</label>
+                  <label className="checkbox-row"><input checked={editProduct.featured ?? false} onChange={(e) => setEditProduct({ ...editProduct, featured: e.target.checked })} type="checkbox" /> مميز</label>
+                </div>
+                <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                  <button className="btn btn-primary" disabled={busy} onClick={() => void saveProduct()}>حفظ</button>
+                  <button className="btn" onClick={() => setEditProduct(null)}>إلغاء</button>
+                </div>
+              </div>
+            ) : null}
+            <div className="panel" style={{ overflowX: 'auto' }}>
+              <table className="table">
+                <thead><tr><th>المنتج</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody>
+                  {myProducts.map((p) => (
+                    <tr key={p.id}>
+                      <td><b>{p.nameAr}</b><br /><span className="muted">{p.slug}</span></td>
+                      <td>{p.priceUsd != null ? `$${p.priceUsd}` : 'حسب الفئة'}</td>
+                      <td>{p.visible ? 'ظاهر' : 'مخفي'}{p.featured ? ' ★' : ''}</td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="btn btn-sm" onClick={() => setEditProduct({ ...p })}>تعديل</button>
+                          <button className="btn btn-sm" onClick={() => void toggleVisibility(p)}>{p.visible ? 'إخفاء' : 'إظهار'}</button>
+                          <button className="btn btn-sm btn-danger" onClick={() => void deleteProduct(p)}>حذف</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {myProducts.length === 0 ? <p className="muted">لا توجد منتجات بعد — أضف أول منتج لك.</p> : null}
+            </div>
+          </div>
+        )}
+
+        {merchantTab === 'my-orders' && (
+          <OrdersTable orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
+        )}
+      </div>
+    )
+  }
+
+  // ---------- لوحة المالك ----------
   return (
     <div className="admin">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h1>لوحة أدمن الرواد ستور</h1>
-        <button className="btn btn-sm" onClick={logout}>تسجيل الخروج</button>
+        <button className="btn btn-sm" onClick={() => void logout()}>تسجيل الخروج</button>
       </div>
       {notice ? <div className="success">{notice}</div> : null}
       {error ? <div className="error">{error}</div> : null}
@@ -484,11 +947,13 @@ export function Admin() {
             ['categories', 'التصنيفات'],
             ['announcements', 'الإعلانات'],
             ['settings', 'الإعدادات'],
+            ['orders', `الطلبات (${orders.length})`],
+            ['merchants', `التجار (${merchants.length})`],
             ['log', 'سجل النشاط'],
             ['code', 'تغيير الرمز'],
-          ] as [Tab, string][]
+          ] as [OwnerTab, string][]
         ).map(([t, label]) => (
-          <button className={`admin-tab ${tab === t ? 'active' : ''}`} key={t} onClick={() => setTab(t)}>
+          <button className={`admin-tab ${ownerTab === t ? 'active' : ''}`} key={t} onClick={() => setOwnerTab(t)}>
             {label}
           </button>
         ))}
@@ -496,7 +961,7 @@ export function Admin() {
 
       {loading ? <p className="muted">جارٍ التحميل…</p> : null}
 
-      {tab === 'overview' && (
+      {ownerTab === 'overview' && (
         <div className="panel">
           <h3>إحصائيات المتجر</h3>
           <div className="stat-grid">
@@ -508,6 +973,8 @@ export function Admin() {
             <div className="stat"><b>{stats.total - stats.priced}</b><span>سعرها حسب الفئة</span></div>
             <div className="stat"><b>{categories.length}</b><span>تصنيفات</span></div>
             <div className="stat"><b>{settings?.exchangeRate?.toLocaleString('en-US') ?? '—'}</b><span>سعر الصرف (جنيه/دولار)</span></div>
+            <div className="stat"><b>{orders.filter((o) => o.status === 'new').length}</b><span>طلبات جديدة</span></div>
+            <div className="stat"><b>{merchants.filter((m) => m.active).length}</b><span>تجار نشطون</span></div>
           </div>
           <h3 style={{ marginTop: 18 }}>المنتجات حسب التصنيف</h3>
           {categories.map((c) => (
@@ -519,7 +986,7 @@ export function Admin() {
         </div>
       )}
 
-      {tab === 'products' && (
+      {ownerTab === 'products' && (
         <div>
           <button
             className="btn btn-primary"
@@ -540,6 +1007,15 @@ export function Admin() {
                   <select onChange={(e) => setEditProduct({ ...editProduct, category: e.target.value })} value={editProduct.category ?? ''}>
                     {categories.map((c) => (
                       <option key={c.key} value={c.key}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>مالك المنتج</label>
+                  <select onChange={(e) => setEditProduct({ ...editProduct, ownerId: e.target.value || null })} value={editProduct.ownerId ?? ''}>
+                    <option value="">المتجر (المالك)</option>
+                    {merchants.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}{m.active ? '' : ' (موقوف)'}</option>
                     ))}
                   </select>
                 </div>
@@ -565,7 +1041,7 @@ export function Admin() {
                   <label className="btn btn-sm" style={{ display: 'inline-flex' }}>
                     {uploading ? 'جارٍ الرفع…' : 'رفع صورة من الجهاز'}
                     <input
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       hidden
                       onChange={(e) => {
                         const f = e.target.files?.[0]
@@ -574,6 +1050,7 @@ export function Admin() {
                       type="file"
                     />
                   </label>
+                  <span className="muted" style={{ marginRight: 8, fontSize: 12 }}>JPG أو PNG أو WebP — حد أقصى 2 ميغابايت</span>
                 </div>
                 {editProduct.imageUrl ? <img alt="معاينة" src={editProduct.imageUrl} style={{ maxWidth: 160, marginTop: 8, borderRadius: 12 }} /> : null}
               </div>
@@ -589,12 +1066,13 @@ export function Admin() {
           ) : null}
           <div className="panel" style={{ overflowX: 'auto' }}>
             <table className="table">
-              <thead><tr><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+              <thead><tr><th>المنتج</th><th>التصنيف</th><th>المالك</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
               <tbody>
                 {products.map((p) => (
                   <tr key={p.id}>
                     <td><b>{p.nameAr}</b><br /><span className="muted">{p.slug}</span></td>
                     <td>{categories.find((c) => c.key === p.category)?.name ?? p.category}</td>
+                    <td>{merchantName(p.ownerId)}</td>
                     <td>{p.priceUsd != null ? `$${p.priceUsd}` : 'حسب الفئة'}</td>
                     <td>{p.visible ? 'ظاهر' : 'مخفي'}{p.featured ? ' ★' : ''}</td>
                     <td>
@@ -613,7 +1091,7 @@ export function Admin() {
         </div>
       )}
 
-      {tab === 'categories' && (
+      {ownerTab === 'categories' && (
         <div className="panel">
           <h3>التصنيفات</h3>
           <div className="form-grid two">
@@ -651,7 +1129,7 @@ export function Admin() {
         </div>
       )}
 
-      {tab === 'announcements' && (
+      {ownerTab === 'announcements' && (
         <div className="panel">
           <h3>الإعلانات (شريط أعلى المتجر)</h3>
           <div className="field"><label>إعلان جديد</label><textarea onChange={(e) => setNewAnnText(e.target.value)} rows={2} value={newAnnText} /></div>
@@ -670,7 +1148,7 @@ export function Admin() {
         </div>
       )}
 
-      {tab === 'settings' && settings && (
+      {ownerTab === 'settings' && settings && (
         <div className="panel">
           <h3>إعدادات المتجر</h3>
           <div className="form-grid two">
@@ -684,7 +1162,69 @@ export function Admin() {
         </div>
       )}
 
-      {tab === 'log' && (
+      {ownerTab === 'orders' && (
+        <OrdersTable orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
+      )}
+
+      {ownerTab === 'merchants' && (
+        <div>
+          <div className="panel">
+            <h3>إضافة تاجر جديد</h3>
+            <p className="muted">التاجر يدير منتجاته وطلباته فقط من لوحته الخاصة، ولا يرى إعدادات المتجر ولا التجار الآخرين. أعطه الرمز بعد الإضافة.</p>
+            <div className="form-grid two">
+              <div className="field"><label>اسم التاجر *</label><input onChange={(e) => setNewMerchantName(e.target.value)} value={newMerchantName} /></div>
+              <div className="field"><label>رقم الهاتف (اختياري)</label><input dir="ltr" onChange={(e) => setNewMerchantPhone(e.target.value)} value={newMerchantPhone} /></div>
+              <div className="field"><label>رمز دخول التاجر (8 أحرف على الأقل) *</label><input onChange={(e) => setNewMerchantCode(e.target.value)} type="password" value={newMerchantCode} /></div>
+            </div>
+            <button
+              className="btn btn-primary"
+              disabled={busy || newMerchantName.trim().length < 2 || newMerchantCode.length < 8}
+              onClick={() => void createMerchant()}
+              style={{ marginTop: 12 }}
+            >
+              + إضافة تاجر
+            </button>
+          </div>
+          <div className="panel" style={{ marginTop: 12 }}>
+            <h3>التجار</h3>
+            {merchants.length === 0 ? <p className="muted">لا يوجد تجار بعد.</p> : null}
+            {merchants.map((m) => {
+              const owned = products.filter((p) => p.ownerId === m.id).length
+              return (
+                <div key={m.id} style={{ borderBottom: '1px solid #1e293b', padding: '10px 0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span>
+                      <b>{m.name}</b>
+                      {m.phone ? <span className="muted" dir="ltr"> — {m.phone}</span> : null}
+                      <span className="muted"> — {owned} منتج — {m.active ? 'نشط' : 'موقوف'}</span>
+                    </span>
+                    <span className="row-actions">
+                      <button className="btn btn-sm" onClick={() => setMerchantCodeEdit({ id: m.id, code: '' })}>تغيير الرمز</button>
+                      <button className="btn btn-sm" onClick={() => void toggleMerchantActive(m)}>{m.active ? 'إيقاف' : 'تفعيل'}</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => void deleteMerchant(m)}>حذف</button>
+                    </span>
+                  </div>
+                  {merchantCodeEdit?.id === m.id ? (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <input
+                        onChange={(e) => setMerchantCodeEdit({ ...merchantCodeEdit, code: e.target.value })}
+                        placeholder="الرمز الجديد (8 أحرف على الأقل)"
+                        style={{ flex: 1, minWidth: 200 }}
+                        type="password"
+                        value={merchantCodeEdit.code}
+                      />
+                      <button className="btn btn-sm btn-primary" disabled={busy || merchantCodeEdit.code.length < 8} onClick={() => void changeMerchantCode()}>حفظ الرمز</button>
+                      <button className="btn btn-sm" onClick={() => setMerchantCodeEdit(null)}>إلغاء</button>
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {ownerTab === 'log' && (
         <div className="panel">
           <h3>سجل النشاط</h3>
           {log.length === 0 ? <p className="muted">لا توجد إجراءات مسجلة بعد.</p> : null}
@@ -697,16 +1237,69 @@ export function Admin() {
         </div>
       )}
 
-      {tab === 'code' && (
+      {ownerTab === 'code' && (
         <div className="panel">
           <h3>تغيير رمز الأدمن</h3>
+          <p className="muted">الرمز الجديد 8 أحرف على الأقل. بعد التغيير تُبطل كل الجلسات وستحتاج لتسجيل الدخول بالرمز الجديد.</p>
           <div className="form-grid two">
             <div className="field"><label>الرمز الحالي</label><input onChange={(e) => setCode(e.target.value)} type="password" value={code} /></div>
-            <div className="field"><label>الرمز الجديد (4 أحرف على الأقل)</label><input onChange={(e) => setNewCode(e.target.value)} type="password" value={newCode} /></div>
+            <div className="field"><label>الرمز الجديد (8 أحرف على الأقل)</label><input onChange={(e) => setNewCode(e.target.value)} type="password" value={newCode} /></div>
           </div>
-          <button className="btn btn-primary" disabled={busy || newCode.length < 4 || !code} onClick={() => void changeCode()} style={{ marginTop: 12 }}>تغيير الرمز</button>
+          <button className="btn btn-primary" disabled={busy || newCode.length < 8 || !code} onClick={() => void changeCode()} style={{ marginTop: 12 }}>تغيير الرمز</button>
         </div>
       )}
+    </div>
+  )
+}
+
+function OrdersTable({
+  orders,
+  onStatus,
+}: {
+  orders: Order[]
+  onStatus: (id: string, status: OrderStatus) => void
+}) {
+  const statuses: OrderStatus[] = ['new', 'preparing', 'delivering', 'done', 'cancelled']
+  return (
+    <div className="panel">
+      <h3>الطلبات</h3>
+      {orders.length === 0 ? (
+        <p className="muted">لا توجد طلبات بعد — الطلبات التي يؤكدها الزبائن من السلة تظهر هنا.</p>
+      ) : null}
+      {orders.map((o) => (
+        <div key={o.id} style={{ borderBottom: '1px solid #1e293b', padding: '12px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span>
+              <b>طلب #{o.id.slice(0, 8).toUpperCase()}</b> — {o.customerName}
+              <span className="muted" dir="ltr"> — {o.customerPhone}</span>
+            </span>
+            <span className="muted">{new Date(o.createdAt).toLocaleString('ar')}</span>
+          </div>
+          <div style={{ fontSize: 13, marginTop: 6 }}>
+            {o.items.map((it, i) => (
+              <div key={i}>
+                • {it.name} × {it.qty}
+                {it.note ? ` — الفئة: ${it.note}` : ''}
+                {it.price_usd != null ? ` — $${it.price_usd}` : ' — السعر يتأكد في الخاص'}
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span>
+              <b>الإجمالي: ${o.totalUsd}</b>
+              {o.totalSdg != null ? <span className="muted"> (≈ {Math.round(o.totalSdg).toLocaleString('en-US')} جنيه)</span> : null}
+            </span>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+              الحالة:
+              <select onChange={(e) => onStatus(o.id, e.target.value as OrderStatus)} value={o.status}>
+                {statuses.map((s) => (
+                  <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

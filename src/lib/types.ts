@@ -19,6 +19,8 @@ export interface Product {
   featured: boolean
   sortOrder: number
   waMessage: string
+  /** مالك المنتج: null = منتجات المتجر نفسه (المالك)، وإلا معرّف التاجر */
+  ownerId?: string | null
 }
 
 export interface Category {
@@ -54,4 +56,41 @@ export interface AdminLogEntry {
   action: string
   detail: string | null
   createdAt: string
+}
+
+export interface Merchant {
+  id: string
+  name: string
+  phone: string | null
+  active: boolean
+  createdAt: string
+}
+
+export interface OrderItem {
+  product_id: string
+  name: string
+  price_usd: number | null
+  qty: number
+  note?: string
+}
+
+export type OrderStatus = 'new' | 'preparing' | 'delivering' | 'done' | 'cancelled'
+
+export interface Order {
+  id: string
+  customerName: string
+  customerPhone: string
+  items: OrderItem[]
+  totalUsd: number
+  totalSdg: number | null
+  status: OrderStatus
+  createdAt: string
+}
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  new: 'جديد',
+  preparing: 'قيد التجهيز',
+  delivering: 'قيد التوصيل',
+  done: 'مكتمل',
+  cancelled: 'ملغي',
 }

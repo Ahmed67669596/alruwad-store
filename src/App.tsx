@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Admin } from './components/Admin'
 import { CartPage } from './components/CartPage'
 import { ProductDetail } from './components/ProductDetail'
 import { Storefront } from './components/Storefront'
@@ -13,13 +12,11 @@ type Route =
   | { name: 'home' }
   | { name: 'product'; slug: string }
   | { name: 'cart' }
-  | { name: 'admin' }
 
 function parseHash(): Route {
   const h = window.location.hash.replace(/^#\/?/, '')
   if (h.startsWith('product/')) return { name: 'product', slug: decodeURIComponent(h.slice(8)) }
   if (h === 'cart') return { name: 'cart' }
-  if (h === 'admin') return { name: 'admin' }
   return { name: 'home' }
 }
 
@@ -86,6 +83,7 @@ export default function App() {
         <Storefront
           announcements={announcements}
           categories={categories}
+          live={data.live}
           onGoCart={() => go('/cart')}
           onOpenProduct={(slug) => go(`/product/${slug}`)}
           products={products}
@@ -122,21 +120,17 @@ export default function App() {
         />
       )}
 
-      {route.name === 'admin' && <Admin />}
-
-      {route.name !== 'admin' && (
-        <div className="sticky-bar">
-          <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد ستور، أريد الاستفسار عن منتجاتكم.')} rel="noreferrer" target="_blank">
-            واتساب: ‎+249967669595‏
-          </a>
-          <a className="btn" href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">
-            ماسنجر
-          </a>
-          <button className="btn btn-primary" onClick={() => go('/cart')}>
-            السلة {count > 0 ? `(${count})` : ''}
-          </button>
-        </div>
-      )}
+      <div className="sticky-bar">
+        <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد ستور، أريد الاستفسار عن منتجاتكم.')} rel="noreferrer" target="_blank">
+          واتساب: ‎+249967669595‏
+        </a>
+        <a className="btn" href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">
+          ماسنجر
+        </a>
+        <button className="btn btn-primary" onClick={() => go('/cart')}>
+          السلة {count > 0 ? `(${count})` : ''}
+        </button>
+      </div>
     </div>
   )
 }
