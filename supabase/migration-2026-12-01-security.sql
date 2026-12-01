@@ -225,9 +225,9 @@ begin
 
   -- bcrypt (جديد) أو SHA-256 القديم (ترحيل شفاف عند أول دخول ناجح)
   if v_hash like '$2b$%' then
-    v_ok := (crypt(p_code, v_hash) = v_hash);
+    v_ok := (extensions.crypt(p_code, v_hash) = v_hash);
   else
-    v_ok := (encode(digest(p_code, 'sha256'), 'hex') = v_hash);
+    v_ok := (encode(extensions.digest(p_code, 'sha256'), 'hex') = v_hash);
   end if;
 
   if not v_ok then
@@ -240,7 +240,7 @@ begin
 
   -- نجاح: ترحيل الهاش القديم إلى bcrypt، وتصفير القفل
   if v_hash not like '$2b$%' then
-    update settings set value = crypt(p_code, gen_salt('bf', 10)) where key = 'admin_code_hash';
+    update settings set value = extensions.crypt(p_code, extensions.gen_salt('bf', 10)) where key = 'admin_code_hash';
   end if;
   perform reset_admin_lock();
 
@@ -268,7 +268,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'رمز الأدمن معيّن مسبقاً');
   end if;
   insert into settings (key, value)
-    values ('admin_code_hash', crypt(p_code, gen_salt('bf', 10)))
+    values ('admin_code_hash', extensions.crypt(p_code, extensions.gen_salt('bf', 10)))
     on conflict (key) do update set value = excluded.value;
   delete from admin_sessions;
   insert into admin_sessions (expires_at) values (now() + interval '12 hours') returning token into v_token;
@@ -307,9 +307,9 @@ begin
   end if;
 
   if v_hash like '$2b$%' then
-    v_ok := (crypt(p_current, v_hash) = v_hash);
+    v_ok := (extensions.crypt(p_current, v_hash) = v_hash);
   else
-    v_ok := (encode(digest(p_current, 'sha256'), 'hex') = v_hash);
+    v_ok := (encode(extensions.digest(p_current, 'sha256'), 'hex') = v_hash);
   end if;
 
   if not v_ok then
@@ -320,7 +320,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'الرمز الحالي غير صحيح');
   end if;
 
-  update settings set value = crypt(p_new, gen_salt('bf', 10)) where key = 'admin_code_hash';
+  update settings set value = extensions.crypt(p_new, extensions.gen_salt('bf', 10)) where key = 'admin_code_hash';
   perform reset_admin_lock();
   delete from admin_sessions;
   return jsonb_build_object('ok', true);
@@ -406,7 +406,7 @@ begin
   end if;
 
   for v_m in select id, name, code_hash from merchants where active = true loop
-    if v_m.code_hash like '$2b$%' and crypt(p_code, v_m.code_hash) = v_m.code_hash then
+    if v_m.code_hash like '$2b$%' and extensions.crypt(p_code, v_m.code_hash) = v_m.code_hash then
       perform reset_merchant_lock();
       insert into merchant_sessions (merchant_id, expires_at)
         values (v_m.id, now() + interval '12 hours') returning token into v_token;
@@ -442,7 +442,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'الرمز ضعيف جداً — اختر رمزاً آخر');
   end if;
   insert into merchants (name, phone, code_hash)
-    values (trim(p_name), nullif(trim(coalesce(p_phone, '')), ''), crypt(p_code, gen_salt('bf', 10)))
+    values (trim(p_name), nullif(trim(coalesce(p_phone, '')), ''), extensions.crypt(p_code, extensions.gen_salt('bf', 10)))
     returning id into v_id;
   return jsonb_build_object('ok', true, 'id', v_id::text);
 end;
@@ -460,7 +460,7 @@ begin
   if is_weak_code(p_new) then
     return jsonb_build_object('ok', false, 'error', 'الرمز الجديد ضعيف جداً — اختر رمزاً آخر');
   end if;
-  update merchants set code_hash = crypt(p_new, gen_salt('bf', 10)) where id = p_merchant;
+  update merchants set code_hash = extensions.crypt(p_new, extensions.gen_salt('bf', 10)) where id = p_merchant;
   if not found then
     return jsonb_build_object('ok', false, 'error', 'التاجر غير موجود');
   end if;
