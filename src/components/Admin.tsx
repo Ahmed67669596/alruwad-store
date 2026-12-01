@@ -66,6 +66,7 @@ const emptyProduct = (): Partial<Product> => ({
   nameEn: '',
   category: '',
   catLabel: '',
+  brand: '',
   description: '',
   priceKind: 'exact',
   priceUsd: null,
@@ -91,6 +92,8 @@ function mapProductRow(r: Record<string, unknown>): Product {
     nameEn: (r.name_en as string | null) ?? null,
     category: String(r.category),
     catLabel: (r.cat_label as string | null) ?? null,
+    // آمن عند غياب العمود لايف (قبل تطبيق ترحيل brand)
+    brand: (r.brand as string | null) ?? null,
     description: String(r.description ?? ''),
     priceKind: (r.price_kind as Product['priceKind']) ?? 'exact',
     priceUsd: (r.price_usd as number | null) ?? null,
@@ -401,6 +404,7 @@ export function Admin() {
         name_en: (editProduct.nameEn ?? '').trim() || null,
         category: editProduct.category ?? categories[0]?.key ?? 'other',
         cat_label: (editProduct.catLabel ?? '').trim() || null,
+        brand: (editProduct.brand ?? '').trim() || null,
         description: editProduct.description ?? '',
         price_kind: editProduct.priceKind ?? 'exact',
         price_usd: editProduct.priceUsd ?? null,
@@ -420,17 +424,36 @@ export function Admin() {
         setError('اسم المنتج والـ slug مطلوبان')
         return
       }
+      const upsertRow = async (r: Record<string, unknown>) => {
+        if (editProduct.id) {
+          const { error: e } = await client.from('products').update(r).eq('id', editProduct.id)
+          if (e) throw new Error(e.message)
+        } else {
+          const { error: e } = await client.from('products').insert(r)
+          if (e) throw new Error(e.message)
+        }
+      }
+      let brandDeferred = false
+      try {
+        await upsertRow(row)
+      } catch (e) {
+        // تحمّل غياب عمود brand لايف (قبل تطبيق الترحيل): أعد الحفظ بدونه
+        if (e instanceof Error && /brand/i.test(e.message)) {
+          const rowNoBrand = { ...row } as Record<string, unknown>
+          delete rowNoBrand.brand
+          await upsertRow(rowNoBrand)
+          brandDeferred = true
+        } else {
+          throw e
+        }
+      }
       if (editProduct.id) {
-        const { error: e } = await client.from('products').update(row).eq('id', editProduct.id)
-        if (e) throw new Error(e.message)
         if (role === 'owner') await logAction('تعديل منتج', row.name_ar)
       } else {
-        const { error: e } = await client.from('products').insert(row)
-        if (e) throw new Error(e.message)
         if (role === 'owner') await logAction('إضافة منتج', row.name_ar)
       }
       setEditProduct(null)
-      setNotice('تم حفظ المنتج')
+      setNotice(brandDeferred ? 'تم حفظ المنتج — حقل العلامة سيُحفظ بعد تطبيق ترحيل قاعدة البيانات' : 'تم حفظ المنتج')
       if (role === 'owner') await loadAll()
       else await loadMerchant()
     } catch (e) {
@@ -869,6 +892,8 @@ export function Admin() {
                       ))}
                     </select>
                   </div>
+                  <div className="field"><label>العلامة</label><input onChange={(e) => setEditProduct({ ...editProduct, brand: e.target.value })} placeholder="مثال: ChatGPT" value={editProduct.brand ?? ''} /></div>
+                  <div className="field"><label>العلامة</label><input onChange={(e) => setEditProduct({ ...editProduct, brand: e.target.value })} placeholder="مثال: ChatGPT" value={editProduct.brand ?? ''} /></div>
                   <div className="field"><label>نوع السعر</label>
                     <select onChange={(e) => setEditProduct({ ...editProduct, priceKind: e.target.value as Product['priceKind'] })} value={editProduct.priceKind ?? 'exact'}>
                       <option value="exact">سعر ثابت</option>
@@ -920,7 +945,7 @@ export function Admin() {
                 <tbody>
                   {myProducts.map((p) => (
                     <tr key={p.id}>
-                      <td><b>{p.nameAr}</b><br /><span className="muted">{p.slug}</span></td>
+                      <td><b>{p.nameAr}</b>{p.brand ? <span className="muted"> — {p.brand}</span> : null}<br /><span className="muted">{p.slug}</span></td>
                       <td>{p.priceUsd != null ? `$${p.priceUsd}` : 'حسب الفئة'}</td>
                       <td>{p.visible ? 'ظاهر' : 'مخفي'}{p.featured ? ' ★' : ''}</td>
                       <td>
@@ -1087,7 +1112,7 @@ export function Admin() {
               <tbody>
                 {products.map((p) => (
                   <tr key={p.id}>
-                    <td><b>{p.nameAr}</b><br /><span className="muted">{p.slug}</span></td>
+                    <td><b>{p.nameAr}</b>{p.brand ? <span className="muted"> — {p.brand}</span> : null}<br /><span className="muted">{p.slug}</span></td>
                     <td>{categories.find((c) => c.key === p.category)?.name ?? p.category}</td>
                     <td>{merchantName(p.ownerId)}</td>
                     <td>{p.priceUsd != null ? `$${p.priceUsd}` : 'حسب الفئة'}</td>

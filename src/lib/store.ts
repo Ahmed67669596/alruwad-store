@@ -68,6 +68,8 @@ function rowToProduct(r: Record<string, unknown>): Product {
     nameEn: (r.name_en as string | null) ?? null,
     category: String(r.category),
     catLabel: (r.cat_label as string | null) ?? null,
+    // آمن عند غياب العمود لايف (قبل تطبيق ترحيل brand): يرجع null فيُعرض كـ«أخرى»
+    brand: (r.brand as string | null) ?? null,
     description: String(r.description ?? ''),
     priceKind: (r.price_kind as Product['priceKind']) ?? 'exact',
     priceUsd: (r.price_usd as number | null) ?? null,

@@ -7,6 +7,8 @@ export interface Product {
   nameEn: string | null
   category: string
   catLabel: string | null
+  /** العلامة التجارية (ChatGPT، Free Fire…) — فارغة تعني «أخرى» */
+  brand?: string | null
   description: string
   priceKind: PriceKind
   priceUsd: number | null

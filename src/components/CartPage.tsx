@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatSdg, formatUsd, messengerLink, priceLabel, usdToSdg, waLink } from '../lib/format'
+import { formatSdg, formatUsd, priceLabel, waLink } from '../lib/format'
 import { submitOrder } from '../lib/store'
 import type { CartLine, OrderItem, Product, Settings } from '../lib/types'
 
@@ -72,31 +72,6 @@ export function CartPage({
     onClear()
   }
 
-  const placedWaMessage = (() => {
-    if (!placedId) return ''
-    const parts = [
-      `مرحباً الرواد ستور، أكدت طلباً من الموقع — رقم الطلب: #${placedId.slice(0, 8).toUpperCase()}`,
-      `الاسم: ${custName.trim()}`,
-    ]
-    return parts.join('\n')
-  })()
-
-  const waMessage = (() => {
-    const parts = ['مرحباً الرواد ستور، أريد طلب:']
-    for (const l of lines) {
-      const p = bySlug.get(l.slug)
-      if (!p) continue
-      let line = `• ${p.nameAr} × ${l.qty}`
-      if (l.note) line += ` — الفئة: ${l.note}`
-      if (p.priceUsd != null) line += ` — ${priceLabel(p.priceKind, p.priceUsd)}`
-      parts.push(line)
-    }
-    if (totalUsd > 0) parts.push(`الإجمالي: ${formatUsd(totalUsd)}`)
-    if (totalSdg != null && totalUsd > 0) parts.push(`≈ ${formatSdg(totalSdg)} بالجنيه`)
-    if (hasUnpriced) parts.push('ملاحظة: بعض المنتجات سعرها يتأكد في الخاص.')
-    return parts.join('\n')
-  })()
-
   return (
     <div className="detail">
       <button className="back-btn" onClick={onBack}>→ رجوع للمتجر</button>
@@ -109,8 +84,8 @@ export function CartPage({
             <br />
             احتفظ برقم الطلب — سنراسلك على واتساب للتأكيد والدفع.
           </p>
-          <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, placedWaMessage)} rel="noreferrer" target="_blank">
-            إرسال الطلب عبر واتساب
+          <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, `مرحباً الرواد ستور، أحتاج مساعدة بخصوص طلبي #${placedId.slice(0, 8).toUpperCase()}.`)} rel="noreferrer" target="_blank">
+            تواصل مع الدعم
           </a>
           <div style={{ marginTop: 10 }}>
             <button className="btn btn-block" onClick={onBack}>متابعة التصفح</button>
@@ -184,7 +159,7 @@ export function CartPage({
 
           <div className="panel" style={{ marginTop: 16 }}>
             <h3>تأكيد الطلب</h3>
-            <p className="muted">أدخل اسمك ورقم واتساب ليتم تسجيل طلبك في المتجر، ثم أرسله عبر واتساب للتأكيد.</p>
+            <p className="muted">أدخل اسمك ورقم واتساب ليتم تسجيل طلبك في المتجر، وسنراسلك للتأكيد والدفع.</p>
             {placeError ? <div className="error">{placeError}</div> : null}
             <div className="form-grid two">
               <div className="field"><label>الاسم *</label><input onChange={(e) => setCustName(e.target.value)} placeholder="اسمك الكامل" value={custName} /></div>
@@ -195,21 +170,9 @@ export function CartPage({
             </button>
           </div>
 
-          <div className="order-row">
-            <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, waMessage)} rel="noreferrer" target="_blank">
-              اطلب عبر واتساب
-            </a>
-            <a className="btn btn-block" href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">
-              اطلب عبر ماسنجر
-            </a>
-          </div>
           <div style={{ marginTop: 10 }}>
             <button className="btn btn-danger btn-block" onClick={onClear}>إفراغ السلة</button>
           </div>
-          <p className="muted" style={{ marginTop: 12 }}>
-            بالضغط على «اطلب عبر واتساب» تُرسَل رسالة جاهزة فيها كل منتجاتك والكميات والإجمالي.
-            الدفع بالجنيه عبر بنكك بعد تأكيد الطلب في الخاص.
-          </p>
         </>
       )}
     </div>

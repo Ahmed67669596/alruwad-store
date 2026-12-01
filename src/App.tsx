@@ -5,7 +5,7 @@ import { Storefront } from './components/Storefront'
 import './index.css'
 import { addToCart, cartCount, loadCart, removeLine, saveCart, setQty } from './lib/cart'
 import { loadStoreData, type StoreData } from './lib/store'
-import { messengerLink, waLink } from './lib/format'
+import { waLink } from './lib/format'
 import type { CartLine } from './lib/types'
 
 type Route =
@@ -29,6 +29,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>(parseHash)
   const [data, setData] = useState<StoreData | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => loadCart())
+  const [catsOpen, setCatsOpen] = useState(false)
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash())
@@ -72,6 +73,11 @@ export default function App() {
             </div>
           </div>
           <div className="header-spacer" />
+          {route.name === 'home' ? (
+            <button className="cats-btn" onClick={() => setCatsOpen(true)}>
+              ☰ التصنيفات
+            </button>
+          ) : null}
           <button className="cart-btn" onClick={() => go('/cart')}>
             🛒 السلة
             {count > 0 ? <span className="cart-count">{count}</span> : null}
@@ -83,8 +89,9 @@ export default function App() {
         <Storefront
           announcements={announcements}
           categories={categories}
+          drawerOpen={catsOpen}
           live={data.live}
-          onGoCart={() => go('/cart')}
+          onCloseDrawer={() => setCatsOpen(false)}
           onOpenProduct={(slug) => go(`/product/${slug}`)}
           products={products}
           settings={settings}
@@ -121,11 +128,8 @@ export default function App() {
       )}
 
       <div className="sticky-bar">
-        <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد ستور، أريد الاستفسار عن منتجاتكم.')} rel="noreferrer" target="_blank">
-          واتساب: ‎+249967669595‏
-        </a>
-        <a className="btn" href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">
-          ماسنجر
+        <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد ستور، أحتاج مساعدة.')} rel="noreferrer" target="_blank">
+          💬 الدعم
         </a>
         <button className="btn btn-primary" onClick={() => go('/cart')}>
           السلة {count > 0 ? `(${count})` : ''}

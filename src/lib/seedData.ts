@@ -6,6 +6,7 @@ import type { Announcement, Category, Product, Settings } from './types'
 export const seedProducts: Product[] = [
   {
     "catLabel": null,
+    "brand": "ChatGPT",
     "category": "ai",
     "description": "اشتراك ChatGPT Plus الشهري: نماذج أحدث، ردود أسرع، وحدود استخدام أعلى من الخطة المجانية.",
     "id": "1",
@@ -26,6 +27,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Claude",
     "category": "ai",
     "description": "اشتراك Claude Pro الشهري من Anthropic: مساعد ذكي قوي للكتابة والتحليل والبرمجة بحدود استخدام موسّعة.",
     "id": "2",
@@ -46,6 +48,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Google AI",
     "category": "ai",
     "description": "خطة Google AI Pro الشهرية: قدرات ذكاء اصطناعي متقدمة من Google مع مزايا إضافية في خدماتها.",
     "id": "3",
@@ -66,6 +69,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Perplexity",
     "category": "ai",
     "description": "اشتراك Perplexity Pro: بحث ذكي بإجابات موثقة بالمصادر، مثالي للطلاب والباحثين.",
     "id": "4",
@@ -86,6 +90,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Starlink",
     "category": "starlink",
     "description": "سداد الاشتراك الشهري لباقة ستارلينك المنزلية (الثابتة) لموقع خدمتك.",
     "id": "5",
@@ -106,6 +111,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Starlink",
     "category": "starlink",
     "description": "سداد الاشتراك الشهري لباقة التجوال (Roam) لاستخدام ستارلينك أثناء التنقل والسفر.",
     "id": "6",
@@ -126,6 +132,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": "دفع إلكتروني",
+    "brand": null,
     "category": "other",
     "description": "رسوم منصات وخدمات أونلاين، اشتراكات مواقع، وأي دفعة تحتاج بطاقة دفع دولية — ندفعها عنك مقابل الدفع بالجنيه.",
     "id": "7",
@@ -146,6 +153,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": "اشتراكات",
+    "brand": null,
     "category": "other",
     "description": "تفعيل وتجديد اشتراكات التطبيقات والمنصات الرقمية المختلفة غير المذكورة أعلاه، حسب طلبك.",
     "id": "8",
@@ -166,6 +174,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": "فواتير",
+    "brand": null,
     "category": "other",
     "description": "فواتير خدمات ومواقع إلكترونية تحتاج دفعاً دولياً — أرسل لنا تفاصيل الفاتورة ونعطيك سعرها بالجنيه.",
     "id": "9",
@@ -186,6 +195,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Free Fire",
     "category": "games",
     "description": "شحن مباشر وسريع باستخدام ID فقط بدون كلمة مرور.",
     "id": "10",
@@ -206,6 +216,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Free Fire",
     "category": "games",
     "description": "فري فاير يدوي مخفض.",
     "id": "11",
@@ -226,6 +237,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Free Fire",
     "category": "games",
     "description": "قسائم Garena Free Fire الرسمية.",
     "id": "12",
@@ -246,6 +258,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "PUBG",
     "category": "games",
     "description": "شحن مباشر عبر الايدي.",
     "id": "13",
@@ -266,6 +279,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "PUBG",
     "category": "games",
     "description": "حزم وعضويات ببجي عبر الايدي مباشر.",
     "id": "14",
@@ -286,6 +300,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Free Fire",
     "category": "games",
     "description": "عضويات وتصاريح فري فاير — قد يتأخر تسليم الطلب.",
     "id": "15",
@@ -306,6 +321,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Likee",
     "category": "games",
     "description": "شحن عبر الوكيل بمعرف اللاعب.",
     "id": "16",
@@ -326,6 +342,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "YahlAn",
     "category": "games",
     "description": "حدد الكمية وضع الايدي ليصلك في ثواني.",
     "id": "17",
@@ -346,6 +363,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Clash Royale",
     "category": "games",
     "description": "يحتاج بريد سوبر سيل، الشحن بعد 5 إلى 10 دقائق.",
     "id": "18",
@@ -366,6 +384,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "FC Mobile",
     "category": "games",
     "description": "شحن لعبة FC Mobile.",
     "id": "19",
@@ -386,6 +405,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Clash of Clans",
     "category": "games",
     "description": "شحن Gems مباشرة في الحساب.",
     "id": "20",
@@ -406,6 +426,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "eFootball",
     "category": "games",
     "description": "شحن كوينزات eFootball.",
     "id": "21",
@@ -426,6 +447,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Free Fire",
     "category": "games",
     "description": "شحن الانزال الجوي عبر الحساب.",
     "id": "22",
@@ -446,6 +468,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Play Store",
     "category": "cards",
     "description": "شحن حساب متجر بلاي بمبلغ حسب اختيارك.",
     "id": "23",
@@ -466,6 +489,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Mastercard",
     "category": "cards",
     "description": "بطاقات ماستر كارد.",
     "id": "24",
@@ -486,6 +510,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "iTunes",
     "category": "cards",
     "description": "بطاقات ابل ايتونز الامريكي.",
     "id": "25",
@@ -506,6 +531,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "Bybit",
     "category": "crypto",
     "description": "إعادة شحن الحساب عبر UID، شبكة USDT BEP20.",
     "id": "26",
@@ -526,6 +552,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": "TikTok",
     "category": "crypto",
     "description": "شحن عملات TikTok لدعم صناع المحتوى أثناء البث.",
     "id": "27",
@@ -546,6 +573,7 @@ export const seedProducts: Product[] = [
   },
   {
     "catLabel": null,
+    "brand": null,
     "category": "other",
     "description": "دفع رسوم تليجرام وحل مشكله تسجيل الدخول",
     "id": "29",

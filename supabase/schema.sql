@@ -23,6 +23,7 @@ create table if not exists products (
   name_en text,
   category text not null references categories(key),
   cat_label text,
+  brand text,
   description text not null default '',
   price_kind text not null default 'exact' check (price_kind in ('exact', 'from', 'approx')),
   price_usd numeric,

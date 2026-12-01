@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatSdg, formatUsd, messengerLink, priceLabel, usdToSdg, waLink } from '../lib/format'
+import { formatSdg, formatUsd, priceLabel, usdToSdg } from '../lib/format'
 import type { Product, Settings } from '../lib/types'
 import { ProductImage } from './ProductCard'
 
@@ -20,11 +20,6 @@ export function ProductDetail({
 
   const priced = product.priceUsd != null
   const sdg = priced ? usdToSdg(product.priceUsd as number, settings.exchangeRate) : null
-
-  const singleWa = waLink(
-    settings.whatsapp,
-    product.waMessage || `مرحباً الرواد ستور، أريد طلب: ${product.nameAr}.`,
-  )
 
   const handleAdd = () => {
     onAdd(product.slug, qty, note.trim())
@@ -88,12 +83,6 @@ export function ProductDetail({
         <button className="btn btn-primary btn-block" onClick={handleAdd}>
           {added ? '✓ أُضيف إلى السلة' : 'أضف إلى السلة'}
         </button>
-        <a className="btn btn-wa btn-block" href={singleWa} rel="noreferrer" target="_blank">
-          اطلب عبر واتساب
-        </a>
-        <a className="btn btn-block" href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">
-          اطلب عبر ماسنجر
-        </a>
       </div>
     </div>
   )
