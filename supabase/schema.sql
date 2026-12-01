@@ -241,7 +241,7 @@ begin
   end if;
 
   -- bcrypt (جديد) أو SHA-256 القديم (ترحيل شفاف عند أول دخول ناجح)
-  if v_hash like '$2$%' then
+  if v_hash like '$2%' then
     v_ok := (extensions.crypt(p_code, v_hash) = v_hash);
   else
     v_ok := (encode(extensions.digest(p_code, 'sha256'), 'hex') = v_hash);
@@ -256,7 +256,7 @@ begin
   end if;
 
   -- نجاح: ترحيل الهاش القديم إلى bcrypt، وتصفير القفل
-  if v_hash not like '$2$%' then
+  if v_hash not like '$2%' then
     update settings set value = extensions.crypt(p_code, extensions.gen_salt('bf', 10)) where key = 'admin_code_hash';
   end if;
   perform reset_admin_lock();
@@ -323,7 +323,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'لم يتم تعيين رمز أدمن بعد');
   end if;
 
-  if v_hash like '$2$%' then
+  if v_hash like '$2%' then
     v_ok := (extensions.crypt(p_current, v_hash) = v_hash);
   else
     v_ok := (encode(extensions.digest(p_current, 'sha256'), 'hex') = v_hash);
@@ -422,7 +422,7 @@ begin
   end if;
 
   for v_m in select id, name, code_hash from merchants where active = true loop
-    if v_m.code_hash like '$2$%' and extensions.crypt(p_code, v_m.code_hash) = v_m.code_hash then
+    if v_m.code_hash like '$2%' and extensions.crypt(p_code, v_m.code_hash) = v_m.code_hash then
       perform reset_merchant_lock();
       insert into merchant_sessions (merchant_id, expires_at)
         values (v_m.id, now() + interval '12 hours') returning token into v_token;
