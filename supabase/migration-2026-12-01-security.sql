@@ -270,7 +270,7 @@ begin
   insert into settings (key, value)
     values ('admin_code_hash', extensions.crypt(p_code, extensions.gen_salt('bf', 10)))
     on conflict (key) do update set value = excluded.value;
-  delete from admin_sessions;
+  delete from admin_sessions where true;
   insert into admin_sessions (expires_at) values (now() + interval '12 hours') returning token into v_token;
   return jsonb_build_object('ok', true, 'token', v_token::text);
 end;
@@ -322,7 +322,7 @@ begin
 
   update settings set value = extensions.crypt(p_new, extensions.gen_salt('bf', 10)) where key = 'admin_code_hash';
   perform reset_admin_lock();
-  delete from admin_sessions;
+  delete from admin_sessions where true;
   return jsonb_build_object('ok', true);
 end;
 $$;

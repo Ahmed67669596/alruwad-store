@@ -154,3 +154,9 @@
 - **الخلل:** بعد إصلاح التاريخ، ظهر عند الدخول «function digest(text, unknown) does not exist» — دالة التحقق لا ترى دوال التشفير أصلاً.
 - **السبب:** pgcrypto مثبّت في مخطط `extensions` لا `public` (تأكّد عبر `pg_extension`: pgcrypto — extensions)، وكل الدوال SECURITY DEFINER تستخدم `set search_path = public` فلا ترى `crypt`/`digest`/`gen_salt`. هذا يعني أن مسار SHA-256 القديم لم يعمل حياً قط، وأن `crypt` في مسار bcrypt لم يُختبر حياً بعد أيضاً.
 - **الإصلاح (SQL، ملف `supabase/patch-2026-12-01-pgcrypto-schema.sql`):** كل استدعاءات pgcrypto مؤهلة بالمخطط — `extensions.crypt` / `extensions.digest` / `extensions.gen_salt` — في 6 دوال (verify_admin_code, set_admin_code, change_admin_code, verify_merchant_code, create_merchant, change_merchant_code)، 15 استدعاءً. نفس التعديلات مطبقة في `migration-2026-12-01-security.sql` و`schema.sql` — أجسام الدوال العشرون ما زالت متطابقة بايتاً بين الملفين.
+
+## إصلاح «DELETE requires a WHERE clause» (2026-12-01 21:52 CAT)
+- **الخلل:** تعيين رمز الأدمن لأول مرة فشل برسالة «DELETE requires a WHERE clause».
+- **السبب:** `set_admin_code` و`change_admin_code` كانتا تنفذان `delete from admin_sessions;` بلا شرط، وبيئة Supabase ترفض الحذف بلا WHERE عند التنفيذ. كان الحذف بلا شرط موجوداً في موضعين فقط (السطران 273 و325 من الهجرة)؛ باقي الحذوفات كلها بشرط.
+- **الإصلاح:** `delete from admin_sessions where true;` في الدالتين (ملف `supabase/patch-2026-12-01-delete-where.sql`)؛ نفس التعديل في `migration-2026-12-01-security.sql` و`schema.sql` — أجسام الدوال العشرون ما زالت متطابقة بايتاً بين الملفين.
+- **التحقق:** اختبار بلا أثر عبر `BEGIN; SELECT set_admin_code('TestCode123456'); ROLLBACK;` — يجب أن يرجع `{"ok": true, ...}` وأن يبقى `admin_code_hash` غير موجود بعد التراجع.
