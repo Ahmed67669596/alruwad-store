@@ -66,10 +66,10 @@ export default function App() {
       <header className="header">
         <div className="header-inner">
           <div className="brand" onClick={() => go('/')} style={{ cursor: 'pointer' }}>
-            <img alt="الرواد ستور" src="/brand/logo-v6.webp" />
+            <img alt="الرواد شوب" src="/brand/logo-v6.webp" />
             <div className="brand-name">
-              الرواد ستور
-              <small>ALRUWAD STORE</small>
+              الرواد شوب
+              <small>ALRUWAD SHOP</small>
             </div>
           </div>
           <div className="header-spacer" />
@@ -128,7 +128,7 @@ export default function App() {
       )}
 
       <div className="sticky-bar">
-        <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد ستور، أحتاج مساعدة.')} rel="noreferrer" target="_blank">
+        <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد شوب، أحتاج مساعدة.')} rel="noreferrer" target="_blank">
           💬 الدعم
         </a>
         <button className="btn btn-primary" onClick={() => go('/cart')}>

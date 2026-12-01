@@ -773,7 +773,7 @@ export function Admin() {
   if (!supabaseConfigured) {
     return (
       <div className="admin">
-        <h1>لوحة أدمن الرواد ستور</h1>
+        <h1>لوحة أدمن الرواد شوب</h1>
         <div className="error">
           لوحة الأدمن تحتاج اتصال Supabase. اضبط متغيرات البيئة VITE_SUPABASE_URL و
           VITE_SUPABASE_ANON_KEY في ملف ‎.env‎ ثم أعد النشر.
@@ -975,7 +975,7 @@ export function Admin() {
   return (
     <div className="admin">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>لوحة أدمن الرواد ستور</h1>
+        <h1>لوحة أدمن الرواد شوب</h1>
         <button className="btn btn-sm" onClick={() => void logout()}>تسجيل الخروج</button>
       </div>
       {notice ? <div className="success">{notice}</div> : null}

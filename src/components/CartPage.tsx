@@ -84,7 +84,7 @@ export function CartPage({
             <br />
             احتفظ برقم الطلب — سنراسلك على واتساب للتأكيد والدفع.
           </p>
-          <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, `مرحباً الرواد ستور، أحتاج مساعدة بخصوص طلبي #${placedId.slice(0, 8).toUpperCase()}.`)} rel="noreferrer" target="_blank">
+          <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, `مرحباً الرواد شوب، أحتاج مساعدة بخصوص طلبي #${placedId.slice(0, 8).toUpperCase()}.`)} rel="noreferrer" target="_blank">
             تواصل مع الدعم
           </a>
           <div style={{ marginTop: 10 }}>

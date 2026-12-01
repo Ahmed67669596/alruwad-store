@@ -1,4 +1,4 @@
-# الرواد ستور — ALRUWAD STORE
+# الرواد شوب — ALRUWAD SHOP
 
 متجر رقمي مستقل (واجهة متجر + لوحة أدمن) مبني بـ Vite + React + TypeScript
 مع Supabase كقاعدة بيانات. هذه نسخة الترحيل من تطبيق Muse الحالي إلى
@@ -68,7 +68,7 @@
 4. في Environment Variables أضف:
    - `VITE_SUPABASE_URL` = قيمة Project URL
    - `VITE_SUPABASE_ANON_KEY` = قيمة anon key
-5. Deploy. ستحصل على رابط مثل `https://alruwad-store.vercel.app` —
+5. Deploy. ستحصل على رابط مثل `https://alruwad-shop.vercel.app` —
    هذا رابط المتجر الجديد العام الذي يُشارَك مع الزبائن.
 
 ### 6 — أول دخول للوحة الأدمن

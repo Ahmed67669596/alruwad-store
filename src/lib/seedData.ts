@@ -22,7 +22,7 @@ export const seedProducts: Product[] = [
     "slug": "chatgpt-plus",
     "sortOrder": 0,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد تفعيل اشتراك ChatGPT Plus (20 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد تفعيل اشتراك ChatGPT Plus (20 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -43,7 +43,7 @@ export const seedProducts: Product[] = [
     "slug": "claude-pro",
     "sortOrder": 20,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد تفعيل اشتراك Claude Pro (20 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد تفعيل اشتراك Claude Pro (20 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -64,7 +64,7 @@ export const seedProducts: Product[] = [
     "slug": "google-ai-pro",
     "sortOrder": 30,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد تفعيل اشتراك Google AI Pro (19.99 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد تفعيل اشتراك Google AI Pro (19.99 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -85,7 +85,7 @@ export const seedProducts: Product[] = [
     "slug": "perplexity-pro",
     "sortOrder": 40,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد تفعيل اشتراك Perplexity Pro (حوالي 20 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد تفعيل اشتراك Perplexity Pro (حوالي 20 دولار شهرياً). ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -106,7 +106,7 @@ export const seedProducts: Product[] = [
     "slug": "starlink-residential",
     "sortOrder": 50,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد سداد فاتورة ستارلينك — الباقة المنزلية. ما هو السعر بالجنيه لمنطقتي؟",
+    "waMessage": "مرحباً الرواد شوب، أريد سداد فاتورة ستارلينك — الباقة المنزلية. ما هو السعر بالجنيه لمنطقتي؟",
     "featured": false
   },
   {
@@ -127,7 +127,7 @@ export const seedProducts: Product[] = [
     "slug": "starlink-roam",
     "sortOrder": 60,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد سداد فاتورة ستارلينك — باقة التجوال (Roam). ما هو السعر بالجنيه لمنطقتي؟",
+    "waMessage": "مرحباً الرواد شوب، أريد سداد فاتورة ستارلينك — باقة التجوال (Roam). ما هو السعر بالجنيه لمنطقتي؟",
     "featured": false
   },
   {
@@ -148,7 +148,7 @@ export const seedProducts: Product[] = [
     "slug": "intl-payments",
     "sortOrder": 70,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، عندي دفعة دولية أريد سدادها. التفاصيل: ",
+    "waMessage": "مرحباً الرواد شوب، عندي دفعة دولية أريد سدادها. التفاصيل: ",
     "featured": false
   },
   {
@@ -169,7 +169,7 @@ export const seedProducts: Product[] = [
     "slug": "digital-subscriptions",
     "sortOrder": 80,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد تفعيل/تجديد اشتراك رقمي. الخدمة المطلوبة: ",
+    "waMessage": "مرحباً الرواد شوب، أريد تفعيل/تجديد اشتراك رقمي. الخدمة المطلوبة: ",
     "featured": false
   },
   {
@@ -190,7 +190,7 @@ export const seedProducts: Product[] = [
     "slug": "online-bills",
     "sortOrder": 90,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد سداد فاتورة أونلاين. التفاصيل: ",
+    "waMessage": "مرحباً الرواد شوب، أريد سداد فاتورة أونلاين. التفاصيل: ",
     "featured": false
   },
   {
@@ -211,7 +211,7 @@ export const seedProducts: Product[] = [
     "slug": "freefire-direct",
     "sortOrder": 110,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن فري فاير مباشر. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن فري فاير مباشر. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -232,7 +232,7 @@ export const seedProducts: Product[] = [
     "slug": "freefire-manual",
     "sortOrder": 120,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن فري فاير يدوي. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن فري فاير يدوي. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -253,7 +253,7 @@ export const seedProducts: Product[] = [
     "slug": "freefire-vouchers",
     "sortOrder": 130,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: Garena Free Fire Vouchers (رسمي). ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: Garena Free Fire Vouchers (رسمي). ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -274,7 +274,7 @@ export const seedProducts: Product[] = [
     "slug": "pubg-mobile",
     "sortOrder": 140,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: PUBG Mobile. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: PUBG Mobile. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -295,7 +295,7 @@ export const seedProducts: Product[] = [
     "slug": "pubg-mobile-p",
     "sortOrder": 150,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: PUBG Mobile-P. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: PUBG Mobile-P. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -316,7 +316,7 @@ export const seedProducts: Product[] = [
     "slug": "freefire-memberships",
     "sortOrder": 160,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: فري فاير عضويات تصاريح. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: فري فاير عضويات تصاريح. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -337,7 +337,7 @@ export const seedProducts: Product[] = [
     "slug": "likee-topup",
     "sortOrder": 170,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: لايكي شحن عبر الوكيل مباشر. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: لايكي شحن عبر الوكيل مباشر. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -358,7 +358,7 @@ export const seedProducts: Product[] = [
     "slug": "yahlan-chat",
     "sortOrder": 180,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: ياهلان شات. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: ياهلان شات. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -379,7 +379,7 @@ export const seedProducts: Product[] = [
     "slug": "clash-royale",
     "sortOrder": 190,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن لعبة كلاش رويال. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن لعبة كلاش رويال. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -400,7 +400,7 @@ export const seedProducts: Product[] = [
     "slug": "fc-mobile",
     "sortOrder": 200,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن لعبة اف سي موبايل. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن لعبة اف سي موبايل. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -421,7 +421,7 @@ export const seedProducts: Product[] = [
     "slug": "clash-of-clans",
     "sortOrder": 210,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن لعبة كلاش اوف كلانس. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن لعبة كلاش اوف كلانس. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -442,7 +442,7 @@ export const seedProducts: Product[] = [
     "slug": "efootball-coins",
     "sortOrder": 220,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن كوينزات eFootball. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن كوينزات eFootball. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -463,7 +463,7 @@ export const seedProducts: Product[] = [
     "slug": "freefire-airdrop",
     "sortOrder": 230,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: انزال جوي فري فاير. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: انزال جوي فري فاير. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -484,7 +484,7 @@ export const seedProducts: Product[] = [
     "slug": "play-store-balance",
     "sortOrder": 310,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن رصيد متجر بلاي. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن رصيد متجر بلاي. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -505,7 +505,7 @@ export const seedProducts: Product[] = [
     "slug": "mastercard",
     "sortOrder": 320,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: ماستر كارد. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: ماستر كارد. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -526,7 +526,7 @@ export const seedProducts: Product[] = [
     "slug": "itunes-usa",
     "sortOrder": 330,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: iTunes USA. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: iTunes USA. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -547,7 +547,7 @@ export const seedProducts: Product[] = [
     "slug": "bybit-topup",
     "sortOrder": 410,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: Bybit. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: Bybit. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -568,7 +568,7 @@ export const seedProducts: Product[] = [
     "slug": "tiktok-coins",
     "sortOrder": 420,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: شحن عملات تك توك. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: شحن عملات تك توك. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   },
   {
@@ -589,7 +589,7 @@ export const seedProducts: Product[] = [
     "slug": "service-mx3nvapy",
     "sortOrder": 430,
     "visible": true,
-    "waMessage": "مرحباً الرواد ستور، أريد طلب: حل مشكلة تسجيل دخول تليجرام. ما هو السعر بالجنيه اليوم؟",
+    "waMessage": "مرحباً الرواد شوب، أريد طلب: حل مشكلة تسجيل دخول تليجرام. ما هو السعر بالجنيه اليوم؟",
     "featured": false
   }
 ]
@@ -638,7 +638,7 @@ export const seedAnnouncements: Announcement[] = [
     "active": true,
     "id": "1",
     "sortOrder": 0,
-    "text": "أهلاً بكم في الرواد ستور — تفعيل اشتراكات الذكاء الاصطناعي، شحن ألعاب وبطاقات رقمية، وسداد فواتير ستارلينك. الدفع بالجنيه عبر بنكك، والطلب عبر واتساب أو ماسنجر."
+    "text": "أهلاً بكم في الرواد شوب — تفعيل اشتراكات الذكاء الاصطناعي، شحن ألعاب وبطاقات رقمية، وسداد فواتير ستارلينك. الدفع بالجنيه عبر بنكك، والطلب يتم داخل الموقع مباشرة."
   }
 ]
 

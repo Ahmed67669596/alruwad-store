@@ -123,9 +123,9 @@ export function Storefront({
       ))}
 
       <div className="hero">
-        <img alt="الرواد ستور" className="cover" src="/brand/cover-v6.webp" />
+        <img alt="الرواد شوب" className="cover" src="/brand/cover-v6.webp" />
         <h1>
-          الرواد ستور <span>ALRUWAD STORE</span>
+          الرواد شوب <span>ALRUWAD SHOP</span>
         </h1>
         <p>
           تفعيل اشتراكات الذكاء الاصطناعي، شحن ألعاب وبطاقات رقمية، وسداد فواتير
@@ -245,11 +245,11 @@ export function Storefront({
         <b>تابعنا / تواصل مع الدعم</b>
         <div className="footer-links">
           <a href={settings.facebookUrl} rel="noreferrer" target="_blank">صفحتنا على فيسبوك</a>
-          <a href={waLink(settings.whatsapp, 'مرحباً الرواد ستور، أحتاج مساعدة.')} rel="noreferrer" target="_blank">واتساب الدعم</a>
+          <a href={waLink(settings.whatsapp, 'مرحباً الرواد شوب، أحتاج مساعدة.')} rel="noreferrer" target="_blank">واتساب الدعم</a>
           <a href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">ماسنجر الدعم</a>
           <a href="https://t.me/i249i" rel="noreferrer" target="_blank">تليجرام الدعم</a>
         </div>
-        <div className="muted">الرواد ستور — ALRUWAD STORE</div>
+        <div className="muted">الرواد شوب — ALRUWAD SHOP</div>
       </div>
     </>
   )
