@@ -143,3 +143,9 @@
 - **السبب:** `submitOrder` كان يطلب الصف راجعاً (`.select('id').single()`) بعد الإدخال، ودور المجهول لا يملك سياسة SELECT على جدول `orders` (الطلبات خاصة بالمالك/التاجر) — فيرفض RLS الإرجاع بالخطأ `42501 new row violates row-level security policy` رغم نجاح الإدخال. تأكّد بالتجربة المباشرة عبر REST كمجهول: إدخال مع `return=representation` يفشل 401، وإدخال مع `return=minimal` ومعرّف من العميل ينجح 201.
 - **الإصلاح (عميل فقط، لا SQL):** `submitOrder` يولّد معرّف الطلب بنفسه (`crypto.randomUUID()` مع بديل) ويُدرجه في الإدخال دون `.select()`، ويرجع المعرّف المولّد للواجهة (الواجهة تعرض أول 8 أحرف أصلاً). لا تُضاف سياسة SELECT للمجهول أبداً — الطلبات تبقى خاصة.
 - **طلب اختبار حي:** أُدخل طلب اختبار (id `2fa5b8c6-4314-4d98-81d4-48f55d126216`، «اختبار» +249900000000) عبر REST أثناء التشخيص — يُحذف من SQL Editor بعد التحقق الحي من الإصلاح.
+
+## إصلاح خطأ timestamp عند الدخول (2026-12-01 21:40 CAT)
+- **الخلل:** دخول الأدمن كان يفشل برسالة حمراء «invalid input syntax for type timestamp with time zone: ""» حتى بالرمز الصحيح.
+- **السبب:** `reset_admin_lock()` / `reset_merchant_lock()` كانتا تخزّنان `''` في `admin_locked_until` / `merchant_locked_until`، ودوال التحقق كانت تقارن `v_locked <> '' and v_locked::timestamptz > now()` — وبوستغرس لا يضمن ترتيب تقييم AND، فقد يحوّل `''` إلى timestamptz قبل فحصها فيرمي الخطأ.
+- **الإصلاح (SQL، ملف `supabase/patch-2026-12-01-lock-timestamp.sql`):** قراءة آمنة عبر `nullif(value,'')::timestamptz` في `verify_admin_code` و`change_admin_code` و`verify_merchant_code` و`admin_status`؛ دوال التصفير تحذف صف القفل بدل كتابة `''`؛ وتنظيف أي قيمة `''` حية (دون مساس بقفل زمني حقيقي). نفس التعديلات مطبقة في `migration-2026-12-01-security.sql` و`schema.sql` — أجسام الدوال العشرون ما زالت متطابقة بايتاً بين الملفين.
+- **ملاحظة تشخيصية:** `admin_status` كان يرجع `locked=false` سليماً قبل الإصلاح — سلوك المُخطط يختلف بين الاستعلامات، فلا يُعتمد عليه لنفي الخلل.

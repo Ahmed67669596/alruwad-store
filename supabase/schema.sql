@@ -214,8 +214,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   insert into settings (key, value) values ('admin_failed_attempts', '0')
     on conflict (key) do update set value = excluded.value;
-  insert into settings (key, value) values ('admin_locked_until', '')
-    on conflict (key) do update set value = excluded.value;
+  delete from settings where key = 'admin_locked_until';
   insert into settings (key, value) values ('admin_lock_count', '0')
     on conflict (key) do update set value = excluded.value;
 end;
@@ -236,8 +235,8 @@ begin
     return jsonb_build_object('ok', false, 'code_set', false, 'error', 'لم يتم تعيين رمز أدمن بعد');
   end if;
 
-  select value into v_locked from settings where key = 'admin_locked_until';
-  if v_locked is not null and v_locked <> '' and v_locked::timestamptz > now() then
+  select nullif(value, '')::timestamptz into v_locked from settings where key = 'admin_locked_until';
+  if v_locked is not null and v_locked > now() then
     return jsonb_build_object('ok', false, 'error', 'اللوحة مقفلة مؤقتاً بعد محاولات خاطئة');
   end if;
 
@@ -307,8 +306,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'غير مصرّح — سجّل الدخول أولاً');
   end if;
 
-  select value into v_locked from settings where key = 'admin_locked_until';
-  if v_locked is not null and v_locked <> '' and v_locked::timestamptz > now() then
+  select nullif(value, '')::timestamptz into v_locked from settings where key = 'admin_locked_until';
+  if v_locked is not null and v_locked > now() then
     return jsonb_build_object('ok', false, 'error', 'اللوحة مقفلة مؤقتاً بعد محاولات خاطئة');
   end if;
 
@@ -356,7 +355,7 @@ begin
   select value into v_locked from settings where key = 'admin_locked_until';
   return jsonb_build_object(
     'code_set', (v_hash is not null and v_hash <> ''),
-    'locked', (v_locked is not null and v_locked <> '' and v_locked::timestamptz > now())
+    'locked', (nullif(v_locked, '')::timestamptz is not null and nullif(v_locked, '')::timestamptz > now())
   );
 end;
 $$;
@@ -402,8 +401,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   insert into settings (key, value) values ('merchant_failed_attempts', '0')
     on conflict (key) do update set value = excluded.value;
-  insert into settings (key, value) values ('merchant_locked_until', '')
-    on conflict (key) do update set value = excluded.value;
+  delete from settings where key = 'merchant_locked_until';
   insert into settings (key, value) values ('merchant_lock_count', '0')
     on conflict (key) do update set value = excluded.value;
 end;
@@ -418,8 +416,8 @@ declare
   v_token uuid;
   v_just_locked boolean;
 begin
-  select value into v_locked from settings where key = 'merchant_locked_until';
-  if v_locked is not null and v_locked <> '' and v_locked::timestamptz > now() then
+  select nullif(value, '')::timestamptz into v_locked from settings where key = 'merchant_locked_until';
+  if v_locked is not null and v_locked > now() then
     return jsonb_build_object('ok', false, 'error', 'دخول التجار مقفل مؤقتاً بعد محاولات خاطئة');
   end if;
 
