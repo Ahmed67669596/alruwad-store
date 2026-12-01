@@ -784,19 +784,19 @@ export function Admin() {
           <label>{isOwnerMode && codeSet === false ? 'رمز أدمن جديد' : 'الرمز'}</label>
           <input
             onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && code.length >= 8 && void handleLogin()}
+            onKeyDown={(e) => e.key === 'Enter' && code.length >= (isOwnerMode && codeSet === false ? 8 : 1) && void handleLogin()}
             placeholder="••••••••"
             type="password"
             value={code}
           />
         </div>
         <div style={{ marginTop: 14 }}>
-          <button className="btn btn-primary btn-block" disabled={busy || code.length < 8} onClick={() => void handleLogin()}>
+          <button className="btn btn-primary btn-block" disabled={busy || code.length < (isOwnerMode && codeSet === false ? 8 : 1)} onClick={() => void handleLogin()}>
             {busy ? 'جارٍ التحقق…' : isOwnerMode && codeSet === false ? 'تعيين الرمز والدخول' : 'دخول'}
           </button>
         </div>
         <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-          الرمز 8 أحرف على الأقل. بعد 5 محاولات خاطئة تُقفل اللوحة مؤقتاً.
+          {isOwnerMode && codeSet === false ? 'الرمز الجديد 8 أحرف على الأقل. ' : ''}بعد 5 محاولات خاطئة تُقفل اللوحة مؤقتاً.
         </p>
       </div>
     )
