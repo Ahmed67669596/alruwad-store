@@ -48,7 +48,7 @@ export function LoginPage({ onBack }: { onBack: () => void }) {
       <div className="login-card">
         <img alt="الرواد شوب" className="login-logo" src="/brand/logo-v6.webp" />
         <h1>مرحباً بعودتك!</h1>
-        <p className="muted">سجّل دخولك لمتابعة التسوق</p>
+        <p className="muted">سجّل دخولك لمتابعة التسوق — محفظتك وطلباتك ونقاطك بانتظارك.</p>
         {!supabaseConfigured ? (
           <div className="error">تسجيل الدخول غير متاح في وضع المعاينة (لا يوجد اتصال بقاعدة البيانات).</div>
         ) : sent ? (

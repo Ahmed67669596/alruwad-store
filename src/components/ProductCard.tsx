@@ -45,7 +45,7 @@ export function ProductCard({
         {onToggleWishlist ? (
           <button
             aria-label={wishlisted ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
-            className={`wish-btn ${wishlisted ? 'active' : ''}`}
+            className={`wishlist-btn ${wishlisted ? 'active' : ''}`}
             onClick={(e) => {
               e.stopPropagation()
               onToggleWishlist(product.slug)

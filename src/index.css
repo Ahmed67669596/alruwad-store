@@ -8,6 +8,10 @@
   --neon: #00d4ff;
   --neon-2: #00e5ff;
   --neon-dark: #0284c7;
+  --violet: #8b5cf6;
+  --violet-2: #a78bfa;
+  /* التدرج التوقيعي للمتجر: سماوي نيون ← بنفسجي خفيف (تمييزات فقط، والأساس سماوي) */
+  --sig: linear-gradient(135deg, #00d4ff 0%, #38bdf8 45%, #8b5cf6 100%);
   --green: #22c55e;
   --red: #ef4444;
   --radius: 16px;
@@ -862,11 +866,11 @@ input, select, textarea { font-family: inherit; }
 
 /* ===== الميزات التسع — تقييمات / مفضلة / عدّاد عروض / فاتورة ===== */
 
-/* زر قلب المفضلة على بطاقة المنتج */
+/* زر قلب المفضلة على بطاقة المنتج — الزاوية المقابلة لشعار المتجر (أعلى البطاقة) */
 .wishlist-btn {
   position: absolute;
   top: 10px;
-  inset-inline-start: 10px;
+  inset-inline-end: 10px;
   z-index: 2;
   width: 36px;
   height: 36px;
@@ -888,8 +892,8 @@ input, select, textarea { font-family: inherit; }
   height: auto;
   border-radius: 10px;
   padding: 10px 14px;
-  background: var(--hatch-widget-surface);
-  color: var(--hatch-widget-text);
+  background: var(--surface);
+  color: var(--text);
   font-size: 14px;
   gap: 6px;
 }
@@ -903,9 +907,9 @@ input, select, textarea { font-family: inherit; }
   min-height: 72px;
   resize: vertical;
   border-radius: 10px;
-  border: 1px solid var(--hatch-widget-border);
-  background: var(--hatch-widget-surface);
-  color: var(--hatch-widget-text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   padding: 10px;
   font: inherit;
 }
@@ -973,4 +977,291 @@ input, select, textarea { font-family: inherit; }
     padding: 0;
   }
   .invoice-actions { display: none !important; }
+}
+
+/* ===== هوية واجهة المتجر — «الرواد شوب» (2026-12-02) ===== */
+/* الطبقة الشخصية للمتجر فوق هوية v6: الأسود + السماوي النيوني أساساً، مع تدرج
+   توقيعي سماوي ← بنفسجي خفيف (#8b5cf6) يُستخدم باعتدال في التمييزات والتدرجات
+   فقط — يربط المتجر بعائلة لوحة الأدمن دون سرقة هويتها، ولا أخضر الراية أبداً.
+   كل القواعد تحت .app (جذر المتجر) فلا يسرّب شيء إلى لوحة الأدمن
+   (.admin-shell / .admin-login). الأسعار تبقى سماوية واضحة دائماً. */
+
+/* --- خلفية الصفحة: توهجان خافتان (سماوي أعلى، بنفسجي أسفل) فوق الأسود --- */
+.app {
+  background:
+    radial-gradient(640px 320px at 88% -4%, rgba(0, 212, 255, 0.13), transparent 70%),
+    radial-gradient(520px 300px at 6% 0%, rgba(139, 92, 246, 0.11), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* --- الهيدر: شعار متوهج + اسم بتدرج توقيعي --- */
+.app .header { box-shadow: 0 10px 34px rgba(0, 212, 255, 0.09); }
+.app .brand img,
+.app .menu-head img,
+.app .footer-brand img {
+  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.45), 0 0 16px rgba(0, 212, 255, 0.35);
+}
+.app .brand-name,
+.app .footer-brand b {
+  background: linear-gradient(270deg, #ffffff 5%, var(--neon) 55%, var(--violet-2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.app .menu-btn:hover,
+.app .account-btn:hover,
+.app .currency-btn:hover {
+  border-color: rgba(0, 212, 255, 0.55);
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.22);
+}
+
+/* --- البحث --- */
+.app .search-input:focus {
+  border-color: var(--neon);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15);
+}
+.app .search-btn {
+  background: var(--sig);
+  border-color: transparent;
+  color: #001018;
+  box-shadow: 0 4px 16px rgba(0, 212, 255, 0.28);
+}
+
+/* --- شريط الإعلان والشريط المتحرك: التدرج يمتد إلى البنفسجي --- */
+.app .announce { background: linear-gradient(90deg, #0369a1, #00d4ff 55%, #8b5cf6); }
+.app .ticker { background: linear-gradient(90deg, #0369a1, #00d4ff 55%, #8b5cf6); }
+
+/* --- عناوين الأقسام: علامة R التوقيعية + شارة عدد --- */
+.app .section-head h2 { display: flex; align-items: center; gap: 8px; }
+.app .section-head h2::before {
+  content: "R";
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sig);
+  color: #001018;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.45);
+}
+.app .section-head span {
+  background: rgba(0, 212, 255, 0.1);
+  border: 1px solid rgba(0, 212, 255, 0.25);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* --- الهيرو: طبقات توهج + علامة R مائية عملاقة + حبة الفئة + سعر متوهج --- */
+.app .carousel {
+  background:
+    radial-gradient(420px 220px at 92% 0%, rgba(0, 212, 255, 0.22), transparent 65%),
+    radial-gradient(420px 240px at 4% 100%, rgba(139, 92, 246, 0.28), transparent 65%),
+    linear-gradient(135deg, #04121c, #000);
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.18), 0 12px 40px rgba(0, 212, 255, 0.12);
+}
+.app .carousel::after {
+  content: "R";
+  position: absolute;
+  inset-inline-end: -8px;
+  bottom: -42px;
+  font-size: 150px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(0, 212, 255, 0.05);
+  pointer-events: none;
+}
+.app .slide.active { position: relative; z-index: 1; }
+.app .slide-eyebrow {
+  display: inline-block;
+  background: linear-gradient(90deg, rgba(0, 212, 255, 0.18), rgba(139, 92, 246, 0.18));
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.app .slide-price { text-shadow: 0 0 18px rgba(0, 212, 255, 0.45); }
+.app .slide-img { border: 1px solid rgba(0, 212, 255, 0.4); box-shadow: 0 0 24px rgba(0, 212, 255, 0.15); }
+.app .dot.active { background: var(--sig); }
+
+/* --- الفئات: بطاقات زجاجية + أيقونة متدرجة --- */
+.app .cat-tile {
+  background: linear-gradient(160deg, rgba(17, 22, 29, 0.88), rgba(0, 0, 0, 0.78));
+  border: 1px solid rgba(0, 212, 255, 0.16);
+}
+.app .cat-tile.active {
+  background: linear-gradient(160deg, rgba(0, 212, 255, 0.22), rgba(139, 92, 246, 0.18));
+  border-color: var(--neon);
+  box-shadow: 0 0 16px rgba(0, 212, 255, 0.25);
+}
+.app .cat-icon {
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.25), rgba(139, 92, 246, 0.25));
+  border: 1px solid rgba(0, 212, 255, 0.4);
+}
+
+/* --- الحبوب والترقيم والترتيب --- */
+.app .chip.active {
+  background: var(--sig);
+  border-color: transparent;
+  color: #001018;
+}
+.app .pagination button.active {
+  background: var(--sig);
+  border-color: transparent;
+  color: #001018;
+}
+.app .sort-select:focus { border-color: var(--neon); outline: none; }
+
+/* --- بطاقات المنتجات: زجاجية + خط علوي متدرج + رفع وتوهج عند اللمس --- */
+.app .rcard {
+  position: relative;
+  background: linear-gradient(160deg, rgba(11, 30, 43, 0.88), rgba(0, 0, 0, 0.9));
+  border: 1px solid rgba(0, 212, 255, 0.32);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.app .rcard::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--sig);
+  opacity: 0.85;
+  z-index: 1;
+}
+.app .rcard:hover,
+.app .rcard:active {
+  transform: translateY(-2px);
+  border-color: rgba(0, 212, 255, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 212, 255, 0.18), 0 0 0 1px rgba(139, 92, 246, 0.25);
+}
+.app .rcard-img {
+  background:
+    radial-gradient(circle at 50% 100%, rgba(139, 92, 246, 0.14), transparent 60%),
+    radial-gradient(circle at 50% 30%, #0a2a3a, #000);
+}
+.app .rcard-strip {
+  background: linear-gradient(90deg, rgba(0, 212, 255, 0.16), rgba(139, 92, 246, 0.16));
+}
+.app .rcard-price { text-shadow: 0 0 12px rgba(0, 212, 255, 0.35); }
+
+/* --- الألواح والبطاقات الزجاجية في المتجر (وليس الأدمن) --- */
+.app .panel,
+.app .trust-item,
+.app .step,
+.app .calc,
+.app .desc-card,
+.app .totals,
+.app .cart-line,
+.app .buy-card,
+.app .policies {
+  background: linear-gradient(160deg, rgba(17, 22, 29, 0.9), rgba(0, 0, 0, 0.85));
+  border: 1px solid rgba(0, 212, 255, 0.16);
+}
+.app .buy-card {
+  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.app .detail-img {
+  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.15), 0 8px 30px rgba(0, 212, 255, 0.12),
+    0 0 44px rgba(139, 92, 246, 0.1);
+}
+.app .pkg-btn.selected {
+  background: linear-gradient(160deg, rgba(0, 212, 255, 0.16), rgba(139, 92, 246, 0.12));
+  box-shadow: 0 0 16px rgba(0, 212, 255, 0.18);
+}
+.app .wallet-balance b { text-shadow: 0 0 22px rgba(0, 212, 255, 0.45); }
+.app .order-number-box { box-shadow: 0 0 24px rgba(0, 212, 255, 0.15); }
+
+/* --- الأزرار الرئيسية: التدرج التوقيعي (نص داكن — تباين كافٍ على الطرفين) --- */
+.app .btn-primary {
+  background: var(--sig);
+  border-color: transparent;
+  color: #001018;
+  box-shadow: 0 6px 22px rgba(0, 212, 255, 0.28);
+}
+.app .btn-primary:hover { filter: brightness(1.08); }
+
+/* --- الشريط السفلي: حد علوي متدرج + توهج للعنصر النشط --- */
+.app .bottom-nav {
+  border-top: 1px solid transparent;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.96), rgba(0, 0, 0, 0.96)) padding-box,
+    linear-gradient(90deg, rgba(0, 212, 255, 0.7), rgba(139, 92, 246, 0.7)) border-box;
+}
+.app .bottom-nav button.active { text-shadow: 0 0 14px rgba(0, 212, 255, 0.6); }
+
+/* --- الفوتر: خط علوي متدرج --- */
+.app .footer {
+  border-top: 1px solid transparent;
+  background:
+    linear-gradient(var(--bg), var(--bg)) padding-box,
+    linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.5), rgba(139, 92, 246, 0.5), transparent) border-box;
+}
+
+/* --- صفحة الدخول: توهج بنفسجي خفيف + بطاقة متوهجة --- */
+.app .login-page {
+  background:
+    radial-gradient(520px 300px at 50% 0%, rgba(139, 92, 246, 0.16), transparent 70%),
+    linear-gradient(180deg, #020617 0%, #000 100%);
+}
+.app .login-card {
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.12), 0 20px 50px rgba(0, 0, 0, 0.5),
+    0 0 50px rgba(139, 92, 246, 0.12);
+}
+.app .login-logo {
+  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.45), 0 0 22px rgba(0, 212, 255, 0.35);
+}
+
+/* --- بانر العدّاد التنازلي (كان بلا أي تنسيق — الكلاس المستخدم غير معرّف) --- */
+.app .offer-countdown {
+  margin: 12px 16px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 212, 255, 0.45);
+  background: linear-gradient(90deg, rgba(0, 212, 255, 0.14), rgba(139, 92, 246, 0.14));
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  text-align: center;
+  font-size: 14px;
+}
+.app .offer-countdown b { color: var(--neon); }
+.app .offer-countdown b[dir="ltr"] {
+  background: rgba(0, 212, 255, 0.2);
+  border: 1px dashed #22d3ee;
+  border-radius: 8px;
+  padding: 2px 10px;
+  font-weight: 700;
+}
+
+/* --- التقييمات (كانت بلا تنسيق — الكلاسات مستخدمة وغير معرّفة) --- */
+.app .review-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.app .review-item p { margin: 6px 0; line-height: 1.8; }
+.app .stars { color: #f59e0b; letter-spacing: 2px; font-size: 16px; }
+.app .stars-picker { display: flex; gap: 4px; }
+.app .stars-picker button {
+  background: none;
+  border: none;
+  font-size: 26px;
+  color: #475569;
+  padding: 2px 4px;
+}
+.app .stars-picker button.active {
+  color: #f59e0b;
+  text-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
 }

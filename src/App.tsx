@@ -204,7 +204,7 @@ export default function App() {
             aria-label="بحث عن المنتجات"
             className="search-input"
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="بحث عن المنتجات…"
+            placeholder="دوّر على منتجك… جرّب: ببجي أو ChatGPT"
             value={query}
           />
           <button className="search-btn" onClick={() => openShop('all')}>
