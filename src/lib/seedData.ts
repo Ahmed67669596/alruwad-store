@@ -178,7 +178,7 @@ export const seedProducts: Product[] = [
     "category": "other",
     "description": "فواتير خدمات ومواقع إلكترونية تحتاج دفعاً دولياً — أرسل لنا تفاصيل الفاتورة ونعطيك سعرها بالجنيه.",
     "id": "9",
-    "imageUrl": "https://dehayf5mhw1h7.cloudfront.net/wp-content/uploads/sites/1522/2024/06/05125435/online-bill-payment.jpeg",
+    "imageUrl": "https://businessgrowtips.com/wp-content/uploads/2026/01/Paying-Utility-Bills-Online.jpg",
     "markClass": "generic",
     "markLetter": null,
     "nameAr": "سداد فواتير أونلاين",
