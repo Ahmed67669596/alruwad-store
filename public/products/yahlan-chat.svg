@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <!-- ياهلان شات — فقاعتا محادثة -->
+  <path d="M52 44 L150 44 Q176 44 176 70 L176 118 Q176 144 150 144 L108 144 L78 172 L76 144 L52 144 Q26 144 26 118 L26 70 Q26 44 52 44 Z" stroke="#8b5cf6" stroke-width="9" stroke-linejoin="round"/>
+  <circle cx="66" cy="94" r="9" fill="#8b5cf6"/>
+  <circle cx="100" cy="94" r="9" fill="#8b5cf6"/>
+  <circle cx="134" cy="94" r="9" fill="#8b5cf6"/>
+  <path d="M96 128 L188 128 Q214 128 214 154 L214 188 Q214 214 188 214 L158 214 L132 236 L130 214 L96 214 Q70 214 70 188 L70 154 Q70 128 96 128 Z" stroke="#38bdf8" stroke-width="9" stroke-linejoin="round"/>
+  <circle cx="112" cy="171" r="9" fill="#38bdf8"/>
+  <circle cx="142" cy="171" r="9" fill="#38bdf8"/>
+  <circle cx="172" cy="171" r="9" fill="#38bdf8"/>
+</svg>

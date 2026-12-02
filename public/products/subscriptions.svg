@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <!-- اشتراكات رقمية وتطبيقات — شبكة تطبيقات -->
+  <rect x="34" y="34" width="76" height="76" rx="18" stroke="#38bdf8" stroke-width="9"/>
+  <path d="M62 62 L82 72 L62 82 Z" fill="#38bdf8"/>
+  <rect x="130" y="34" width="76" height="76" rx="18" stroke="#8b5cf6" stroke-width="9"/>
+  <path d="M168 58 L175 73 L190 74 L179 84 L183 99 L168 91 L153 99 L157 84 L146 74 L161 73 Z" fill="#8b5cf6"/>
+  <rect x="34" y="130" width="76" height="76" rx="18" stroke="#8b5cf6" stroke-width="9"/>
+  <path d="M56 188 C56 176 64 168 76 168 L88 168 C100 168 108 176 108 188 L108 194 L56 194 Z" fill="#8b5cf6"/>
+  <circle cx="72" cy="152" r="10" fill="#8b5cf6"/>
+  <rect x="130" y="130" width="76" height="76" rx="18" stroke="#38bdf8" stroke-width="9"/>
+  <path d="M168 148 L158 182 L168 174 L178 182 Z" fill="#38bdf8"/>
+  <path d="M204 18 L208 28 L218 32 L208 36 L204 46 L200 36 L190 32 L200 28 Z" fill="#e9eef3"/>
+</svg>

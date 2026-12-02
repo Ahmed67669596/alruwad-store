@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <!-- سداد دفعات دولية — كرة أرضية مع أسهم دائرية -->
+  <circle cx="120" cy="120" r="62" stroke="#38bdf8" stroke-width="9"/>
+  <ellipse cx="120" cy="120" rx="28" ry="62" stroke="#38bdf8" stroke-width="7"/>
+  <line x1="58" y1="120" x2="182" y2="120" stroke="#38bdf8" stroke-width="7"/>
+  <path d="M74 88 C96 102 144 102 166 88" stroke="#8b5cf6" stroke-width="7" stroke-linecap="round"/>
+  <path d="M74 152 C96 138 144 138 166 152" stroke="#8b5cf6" stroke-width="7" stroke-linecap="round"/>
+  <path d="M120 34 A92 92 0 0 1 200 92" stroke="#8b5cf6" stroke-width="9" stroke-linecap="round"/>
+  <path d="M200 76 L202 94 L184 92" stroke="#8b5cf6" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M120 206 A92 92 0 0 1 40 148" stroke="#8b5cf6" stroke-width="9" stroke-linecap="round"/>
+  <path d="M40 164 L38 146 L56 148" stroke="#8b5cf6" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
