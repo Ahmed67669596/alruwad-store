@@ -646,3 +646,216 @@ input, select, textarea { font-family: inherit; }
 @media (min-width: 700px) { .form-grid.two { grid-template-columns: 1fr 1fr; } }
 .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .checkbox-row input { width: 20px; height: 20px; }
+
+/* ---------- لوحة الأدمن — التحديث 2026-12-02: قائمة جانبية + بطاقات + جرّس ---------- */
+.admin-shell { display: flex; min-height: 100vh; }
+.admin-sidebar {
+  width: 248px; flex-shrink: 0; position: sticky; top: 0; height: 100vh;
+  background: var(--surface); border-inline-end: 1px solid var(--border);
+  display: flex; flex-direction: column; padding: 18px 12px; gap: 16px;
+}
+.admin-brand { display: flex; gap: 10px; align-items: center; padding: 0 6px; }
+.admin-brand-logo {
+  width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--neon), #2563eb);
+  color: #001018; font-weight: 900; font-size: 24px;
+  display: flex; align-items: center; justify-content: center;
+}
+.admin-brand b { display: block; font-size: 17px; }
+.admin-brand small { display: block; color: var(--neon); font-size: 11px; letter-spacing: 1px; }
+.admin-nav { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1; }
+.admin-nav-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 1px solid transparent; border-radius: 12px;
+  color: var(--text); padding: 10px 12px; font-size: 14px; font-weight: 700;
+  cursor: pointer; text-align: right;
+}
+.admin-nav-item:hover { background: var(--surface-2); }
+.admin-nav-item.active {
+  background: linear-gradient(90deg, rgba(0, 212, 255, 0.22), rgba(0, 212, 255, 0.05));
+  border-color: rgba(0, 212, 255, 0.45); color: var(--neon);
+}
+.admin-nav-icon { font-size: 17px; }
+.admin-nav-badge {
+  background: var(--red); color: #fff; font-size: 11px; font-weight: 800;
+  min-width: 20px; height: 20px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
+}
+.admin-sidebar-logout { margin-top: auto; }
+.admin-main { flex: 1; min-width: 0; padding: 16px 18px 32px; max-width: 1080px; margin: 0 auto; width: 100%; }
+.admin-topbar {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+}
+.admin-topbar h1 { font-size: 22px; margin: 0; }
+.admin-topbar-actions { display: flex; gap: 8px; align-items: center; }
+.admin-tabs-mobile { display: none; }
+
+/* جرّس الطلبات الجديدة */
+.bell-wrap { position: relative; }
+.bell-btn {
+  position: relative; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; width: 42px; height: 42px; font-size: 19px; cursor: pointer;
+}
+.bell-badge {
+  position: absolute; top: -6px; inset-inline-start: -6px;
+  background: var(--red); color: #fff; font-size: 11px; font-weight: 800;
+  min-width: 20px; height: 20px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
+}
+.bell-drop {
+  position: absolute; top: 48px; inset-inline-end: 0; z-index: 50; width: min(340px, 86vw);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); overflow: hidden;
+}
+.bell-drop-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid var(--border);
+}
+.bell-item {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: right;
+  background: none; border: none; border-bottom: 1px solid var(--border);
+  color: var(--text); padding: 10px 12px; font-size: 13px; cursor: pointer;
+}
+.bell-item:hover { background: var(--surface); }
+
+/* بطاقات إحصائية ملوّنة */
+.stat-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+@media (min-width: 700px) { .stat-cards { grid-template-columns: repeat(3, 1fr); } }
+.stat-card {
+  border-radius: var(--radius); padding: 16px 14px;
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-top: 3px solid var(--neon);
+}
+.stat-card.stat-new { border-top-color: #f59e0b; }
+.stat-card.stat-revenue { border-top-color: #22c55e; }
+.stat-card.stat-week { border-top-color: var(--neon); }
+.stat-card.stat-products { border-top-color: #a78bfa; }
+.stat-card.stat-merchants { border-top-color: #f472b6; }
+.stat-card.stat-topups { border-top-color: #38bdf8; }
+.stat-icon { font-size: 22px; }
+.stat-card b { font-size: 24px; color: var(--text); }
+.stat-card span:last-child { color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+/* رسم بياني للمبيعات */
+.sales-chart { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin-top: 14px; }
+.chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; height: 100%; }
+.chart-bar { width: 70%; max-width: 30px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, var(--neon), #2563eb); }
+.chart-val { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.chart-label { font-size: 10px; color: var(--muted); }
+
+/* تنبيهات */
+.alert-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px; margin-bottom: 8px; border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 14px;
+}
+
+/* صورة مصغّرة في جدول المنتجات */
+.thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.thumb-letter {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--neon); font-weight: 900; font-size: 20px;
+}
+
+/* الهاتف: القائمة الجانبية تختفي ويظهر شريط تبويبات أفقي؛ جداول المنتجات تتحول لبطاقات */
+@media (max-width: 900px) {
+  .admin-sidebar { display: none; }
+  .admin-main { padding: 12px 12px 28px; }
+  .admin-tabs-mobile { display: flex; overflow-x: auto; flex-wrap: nowrap; margin: 0 0 14px; }
+  .admin-tabs-mobile .admin-tab { flex-shrink: 0; }
+  .admin-topbar h1 { font-size: 18px; }
+}
+@media (max-width: 700px) {
+  .table-cards thead { display: none; }
+  .table-cards, .table-cards tbody, .table-cards tr, .table-cards td { display: block; width: 100%; }
+  .table-cards tr { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; padding: 8px 10px; }
+  .table-cards td { border: none; padding: 6px 0; }
+  .table-cards td::before {
+    content: attr(data-label); display: block;
+    color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 2px;
+  }
+}
+
+/* ---------- هوية «مركز تحكم الرواد» — بنفسجي + كهرماني (نطاق لوحة الأدمن فقط) ---------- */
+/* كل هذه القواعد تحت .admin-shell / .admin-login فلا يسرّب شيء لعناصر المتجر. */
+.admin-shell, .admin-login {
+  --admin-violet: #8b5cf6;
+  --admin-violet-2: #a78bfa;
+  --admin-violet-soft: #c4b5fd;
+  --admin-amber: #f59e0b;
+}
+/* لوحة التاجر بلا قائمة جانبية: ألغِ تخطيط flex الخاص بالقائمة */
+.admin-shell.admin-merchant { display: block; }
+
+/* شعار الدرع في الشريط الجانبي ولوحة التاجر */
+.admin-shell .admin-brand-logo {
+  background: linear-gradient(135deg, var(--admin-violet), var(--admin-violet-2));
+  color: #fff;
+}
+.admin-shell .admin-brand-logo svg { width: 26px; height: 26px; }
+.admin-shell .admin-brand small { color: var(--admin-violet-2); }
+.admin-brand-compact { margin-bottom: 14px; }
+
+/* تبويبات نشطة + أزرار رئيسية بنفسجية (بدل السماوي النيوني) */
+.admin-shell .admin-nav-item.active {
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.28), rgba(139, 92, 246, 0.06));
+  border-color: rgba(139, 92, 246, 0.55);
+  color: var(--admin-violet-soft);
+}
+.admin-shell .admin-tab.active, .admin-login .admin-tab.active {
+  background: var(--admin-violet);
+  border-color: var(--admin-violet);
+  color: #fff;
+}
+.admin-shell .btn-primary, .admin-login .btn-primary {
+  background: var(--admin-violet);
+  border-color: var(--admin-violet);
+  color: #fff;
+}
+.admin-shell .btn:focus-visible, .admin-login .btn:focus-visible {
+  outline: 2px solid var(--admin-violet-2);
+  outline-offset: 2px;
+}
+
+/* بطاقات الإحصاءات: الشريط العلوي بنفسجي افتراضياً */
+.admin-shell .stat-card { border-top-color: var(--admin-violet); }
+.admin-shell .stat-card.stat-week { border-top-color: var(--admin-violet); }
+.admin-shell .stat-card.stat-topups { border-top-color: var(--admin-violet-soft); }
+.admin-shell .stat b { color: var(--admin-violet-2); }
+
+/* الرسم البياني بنفسجي */
+.admin-shell .chart-bar { background: linear-gradient(180deg, var(--admin-violet-2), var(--admin-violet)); }
+
+/* الجرّس: إطار بنفسجي، والشارة الحمراء للتنبيه تبقى كما هي */
+.admin-shell .bell-btn { border-color: rgba(167, 139, 250, 0.55); }
+
+/* حرف العلامة عند غياب الصورة + تركيز الحقول */
+.admin-shell .thumb-letter { color: var(--admin-violet-2); }
+.admin-shell .field input:focus, .admin-shell .field textarea:focus, .admin-shell .field select:focus,
+.admin-login .field input:focus {
+  border-color: var(--admin-violet);
+}
+
+/* رأس شاشة الدخول: درع + شارة ADMIN */
+.admin-login-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+.admin-login-head h1 { margin: 0; font-size: 24px; }
+.admin-login-shield {
+  width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--admin-violet), var(--admin-violet-2));
+  color: #fff; display: flex; align-items: center; justify-content: center;
+}
+.admin-login-shield svg { width: 30px; height: 30px; }
+.admin-shell .admin-badge, .admin-login .admin-badge {
+  display: inline-block; margin-top: 4px;
+  background: var(--admin-violet); color: #fff;
+  font-size: 10px; font-weight: 900; letter-spacing: 3px;
+  padding: 3px 8px; border-radius: 999px;
+}
+
+/* بطاقة سعر الصرف في لوحة التاجر */
+.admin-shell .rate-card { border-top: 3px solid var(--admin-violet); }
+.admin-shell .rate-current { color: var(--admin-violet-2); font-size: 17px; }
