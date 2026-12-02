@@ -88,6 +88,9 @@ export interface Order {
   status: OrderStatus
   createdAt: string
   paidViaWallet?: boolean
+  /** كود الخصم المطبق على الطلب (إن وجد) وقيمة الخصم بالدولار */
+  discountCode?: string | null
+  discountUsd?: number
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

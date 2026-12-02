@@ -50,6 +50,63 @@ export function CartPage({
   const [balance, setBalance] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
 
+  // كود الخصم: يُتحقق منه خادمياً (validate_discount_code) ويُخصم من الإجمالي
+  const [discountInput, setDiscountInput] = useState('')
+  const [discountCode, setDiscountCode] = useState<string | null>(null)
+  const [discountUsd, setDiscountUsd] = useState(0)
+  const [discountMsg, setDiscountMsg] = useState('')
+  const [discountErr, setDiscountErr] = useState('')
+  const [discountApplying, setDiscountApplying] = useState(false)
+
+  // الإجمالي بعد الخصم — هو ما يُحفظ في الطلب وما يُدفع من المحفظة
+  const effUsd = Math.max(0, totalUsd - discountUsd)
+  const effSdg = settings.exchangeRate != null ? effUsd * settings.exchangeRate : null
+
+  const applyDiscount = async () => {
+    if (!supabase || !discountInput.trim() || totalUsd <= 0) return
+    setDiscountApplying(true)
+    setDiscountErr('')
+    setDiscountMsg('')
+    try {
+      const { data, error } = await supabase.rpc('validate_discount_code', {
+        p_code: discountInput.trim(),
+        p_total_usd: totalUsd,
+      })
+      if (error) {
+        setDiscountErr('تعذّر التحقق من الكود — حاول مرة أخرى')
+        return
+      }
+      const res = data as { ok?: boolean; discount_usd?: number; error?: string } | null
+      if (!res?.ok) {
+        setDiscountErr(res?.error ?? 'كود الخصم غير صحيح')
+        return
+      }
+      setDiscountCode(discountInput.trim().toUpperCase())
+      setDiscountUsd(Number(res.discount_usd ?? 0))
+      setDiscountMsg(`تم تطبيق الخصم: -$${Number(res.discount_usd ?? 0)}`)
+    } finally {
+      setDiscountApplying(false)
+    }
+  }
+
+  const removeDiscount = () => {
+    setDiscountCode(null)
+    setDiscountUsd(0)
+    setDiscountInput('')
+    setDiscountMsg('')
+    setDiscountErr('')
+  }
+
+  /** بعد تأكيد الطلب: سجّل استخدام الكود مرة واحدة (صامت عند الفشل — الطلب نفسه مسجَّل) */
+  const recordDiscountUse = async () => {
+    if (!supabase || !discountCode) return
+    try {
+      await supabase.rpc('use_discount_code', { p_code: discountCode })
+    } catch {
+      /* تجاهل — الاستخدام يُراجَع من اللوحة */
+    }
+  }
+
   const orderNum = placedId ? placedId.slice(0, 8).toUpperCase() : ''
 
   const copyOrderNumber = async () => {
@@ -90,7 +147,7 @@ export function CartPage({
   const phoneDigits = custPhone.replace(/[^\d]/g, '')
   const canConfirm = custName.trim().length >= 2 && phoneDigits.length >= 9 && !placing
   const canPayWallet =
-    user != null && totalUsd > 0 && balance != null && balance >= totalUsd && !placing
+    user != null && effUsd > 0 && balance != null && balance >= effUsd && !placing
 
   const buildItems = (): OrderItem[] =>
     lines
@@ -115,15 +172,18 @@ export function CartPage({
       customerName: custName.trim(),
       customerPhone: phoneDigits,
       items: buildItems(),
-      totalUsd,
-      totalSdg,
+      totalUsd: effUsd,
+      totalSdg: effSdg,
       userId: user?.id ?? null,
+      discountCode,
+      discountUsd,
     })
     setPlacing(false)
     if (!res.ok) {
       setPlaceError(res.error)
       return
     }
+    if (res.discountSaved) void recordDiscountUse()
     setPlacedId(res.id)
     setPaidViaWallet(false)
     onClear()
@@ -138,15 +198,18 @@ export function CartPage({
       customerName: custName.trim() || user.email || 'عميل',
       customerPhone: phoneDigits || '',
       items: buildItems(),
-      totalUsd,
-      totalSdg,
+      totalUsd: effUsd,
+      totalSdg: effSdg,
       userId: user.id,
+      discountCode,
+      discountUsd,
     })
     if (!res.ok) {
       setPlacing(false)
       setPlaceError(res.error)
       return
     }
+    if (res.discountSaved) void recordDiscountUse()
     const { data, error } = await supabase.rpc('pay_with_wallet', { p_order_id: res.id })
     setPlacing(false)
     const rpc = data as { ok?: boolean; error?: string } | null
@@ -248,6 +311,45 @@ export function CartPage({
             )
           })}
 
+          {/* كود خصم */}
+          {totalUsd > 0 ? (
+            <div className="panel" style={{ marginTop: 16 }}>
+              <h3>🏷️ كود خصم</h3>
+              {discountCode ? (
+                <div>
+                  <p className="success" style={{ margin: 0 }}>
+                    الكود <b dir="ltr">{discountCode}</b> مطبّق — خصم <b>${discountUsd}</b>
+                  </p>
+                  <button className="btn btn-sm" onClick={removeDiscount} style={{ marginTop: 8 }}>
+                    إزالة الكود
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <input
+                      dir="ltr"
+                      onChange={(e) => setDiscountInput(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => e.key === 'Enter' && void applyDiscount()}
+                      placeholder="مثال: WELCOME10"
+                      style={{ flex: 1, minWidth: 160 }}
+                      value={discountInput}
+                    />
+                    <button
+                      className="btn btn-primary"
+                      disabled={discountApplying || !discountInput.trim()}
+                      onClick={() => void applyDiscount()}
+                    >
+                      {discountApplying ? 'جارٍ التحقق…' : 'تطبيق'}
+                    </button>
+                  </div>
+                  {discountErr ? <div className="error" style={{ marginTop: 8 }}>{discountErr}</div> : null}
+                  {discountMsg ? <div className="success" style={{ marginTop: 8 }}>{discountMsg}</div> : null}
+                </div>
+              )}
+            </div>
+          ) : null}
+
           <div className="totals">
             <div><span>عدد المنتجات</span><b>{lines.reduce((n, l) => n + l.qty, 0)}</b></div>
             {totalUsd > 0 ? (
@@ -262,6 +364,24 @@ export function CartPage({
                     <div><span>{currency === 'SDG' ? 'بالدولار' : 'بالجنيه'}</span><b>{sub}</b></div>
                   ) : null
                 })()}
+                {discountUsd > 0 ? (
+                  <>
+                    <div>
+                      <span>الخصم {discountCode ? <span dir="ltr">({discountCode})</span> : ''}</span>
+                      <b style={{ color: '#22c55e' }}>−{priceMain(discountUsd, 'exact', currency, settings.exchangeRate)}</b>
+                    </div>
+                    <div>
+                      <span>الإجمالي بعد الخصم</span>
+                      <b>{priceMain(effUsd, 'exact', currency, settings.exchangeRate)}</b>
+                    </div>
+                    {(() => {
+                      const sub = priceSub(effUsd, 'exact', currency, settings.exchangeRate)
+                      return sub ? (
+                        <div><span>{currency === 'SDG' ? 'بالدولار' : 'بالجنيه'}</span><b>{sub}</b></div>
+                      ) : null
+                    })()}
+                  </>
+                ) : null}
               </>
             ) : null}
             {hasUnpriced ? (
@@ -278,7 +398,7 @@ export function CartPage({
               </p>
               {canPayWallet ? (
                 <button className="btn btn-primary btn-block" disabled={placing} onClick={() => void confirmWithWallet()}>
-                  {placing ? 'جارٍ الدفع…' : `ادفع من المحفظة (${priceMain(totalUsd, 'exact', currency, settings.exchangeRate)})`}
+                  {placing ? 'جارٍ الدفع…' : `ادفع من المحفظة (${priceMain(effUsd, 'exact', currency, settings.exchangeRate)})`}
                 </button>
               ) : (
                 <p className="muted">

@@ -14,6 +14,8 @@ export function rowToOrder(r: Record<string, unknown>): Order {
     status: (String(r.status ?? 'new') as OrderStatus) ?? 'new',
     createdAt: String(r.created_at),
     paidViaWallet: Boolean(r.paid_via_wallet),
+    discountCode: (r.discount_code as string | null) ?? null,
+    discountUsd: Number(r.discount_usd ?? 0),
   }
 }
 
@@ -29,7 +31,10 @@ export async function submitOrder(input: {
   totalSdg: number | null
   /** معرّف مستخدم Supabase Auth عند تسجيل الدخول؛ null للطلب كضيف */
   userId?: string | null
-}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  /** كود الخصم المطبق (إن وجد) وقيمته بالدولار — يُحفظ مع الطلب */
+  discountCode?: string | null
+  discountUsd?: number
+}): Promise<{ ok: true; id: string; discountSaved: boolean } | { ok: false; error: string }> {
   if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
   // يولّد العميل معرّف الطلب بنفسه ويُدرجه دون طلب الصف راجعاً:
   // دور المجهول لا يملك سياسة SELECT على الطلبات (وهي خاصة بالمالك/التاجر)،
@@ -38,19 +43,32 @@ export async function submitOrder(input: {
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  const hasDiscount = Boolean(input.discountCode) || (input.discountUsd ?? 0) > 0
+  const baseRow = {
+    id,
+    customer_name: input.customerName,
+    customer_phone: input.customerPhone,
+    items: input.items,
+    total_usd: input.totalUsd,
+    total_sdg: input.totalSdg,
+    user_id: input.userId ?? null,
+    status: 'new',
+  }
   try {
-    const { error } = await supabase.from('orders').insert({
-      id,
-      customer_name: input.customerName,
-      customer_phone: input.customerPhone,
-      items: input.items,
-      total_usd: input.totalUsd,
-      total_sdg: input.totalSdg,
-      user_id: input.userId ?? null,
-      status: 'new',
-    })
+    // أولاً بعمودي الخصم؛ وإن لم يكونا موجودين بعد (الترحيل لم يُطبَّق حياً)،
+    // أعد المحاولة بدونهما — الإدخال الفاشل لا يُنشئ صفاً، فلا ازدواج.
+    let discountSaved = false
+    if (hasDiscount) {
+      const { error } = await supabase.from('orders').insert({
+        ...baseRow,
+        discount_code: input.discountCode ?? null,
+        discount_usd: input.discountUsd ?? 0,
+      })
+      if (!error) return { ok: true, id, discountSaved: true }
+    }
+    const { error } = await supabase.from('orders').insert(baseRow)
     if (error) return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
-    return { ok: true, id }
+    return { ok: true, id, discountSaved }
   } catch {
     return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
   }
