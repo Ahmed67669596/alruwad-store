@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   adminClient,
   getAdminToken,
@@ -46,23 +47,172 @@ type OwnerTab =
   | 'code'
 type MerchantTab = 'my-products' | 'my-orders' | 'my-report'
 
+/** أيقونات الأدمن — مرسومة بخط رفيع (outline) بأسلوب الشريط السفلي للمتجر،
+    ترث لون العنصر (بنفسجي عند النشاط في هوية الأدمن، لا سماوي المتجر ولا أخضر الراية) */
+function AdminSvg({ children, size = 20 }: { children: ReactNode; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  )
+}
+
+/* مسارات الأيقونات (تُستخدم في التبويبات والإحصاءات بأحجام مختلفة) */
+const IcoChart = () => (
+  <>
+    <line x1="12" x2="12" y1="20" y2="10" />
+    <line x1="18" x2="18" y1="20" y2="4" />
+    <line x1="6" x2="6" y1="20" y2="16" />
+  </>
+)
+const IcoBag = () => (
+  <>
+    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+    <path d="M3 6h18" />
+    <path d="M16 10a4 4 0 0 1-8 0" />
+  </>
+)
+const IcoFolder = () => (
+  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.2 3.9A2 2 0 0 0 7.52 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+)
+const IcoMegaphone = () => (
+  <>
+    <path d="m3 11 18-5v12L3 14v-3z" />
+    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+  </>
+)
+const IcoGear = () => (
+  <>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </>
+)
+const IcoReceipt = () => (
+  <>
+    <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+    <path d="M8 7h8" />
+    <path d="M8 11h8" />
+    <path d="M8 15h5" />
+  </>
+)
+const IcoStore = () => (
+  <>
+    <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+    <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+    <path d="M2 7h20" />
+    <path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 10 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 6 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 2 12V7" />
+  </>
+)
+const IcoCard = () => (
+  <>
+    <rect width="20" height="14" x="2" y="5" rx="2" ry="2" />
+    <line x1="2" x2="22" y1="10" y2="10" />
+  </>
+)
+const IcoTicket = () => (
+  <>
+    <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+    <path d="M13 5v2" />
+    <path d="M13 17v2" />
+    <path d="M13 11v2" />
+  </>
+)
+const IcoTag = () => (
+  <>
+    <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+    <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+  </>
+)
+const IcoUsers = () => (
+  <>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </>
+)
+const IcoStar = () => (
+  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+)
+const IcoTrending = () => (
+  <>
+    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+    <polyline points="16 7 22 7 22 13" />
+  </>
+)
+const IcoList = () => (
+  <>
+    <line x1="8" x2="21" y1="6" y2="6" />
+    <line x1="8" x2="21" y1="12" y2="12" />
+    <line x1="8" x2="21" y1="18" y2="18" />
+    <line x1="3" x2="3.01" y1="6" y2="6" />
+    <line x1="3" x2="3.01" y1="12" y2="12" />
+    <line x1="3" x2="3.01" y1="18" y2="18" />
+  </>
+)
+const IcoKey = () => (
+  <>
+    <path d="m15.5 7.5 3 3L22 7l-3-3" />
+    <path d="m21 2-9.6 9.6" />
+    <circle cx="7.5" cy="15.5" r="5.5" />
+  </>
+)
+const IcoBell = () => (
+  <>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </>
+)
+const IcoBanknote = () => (
+  <>
+    <rect width="20" height="12" x="2" y="6" rx="2" ry="2" />
+    <circle cx="12" cy="12" r="2" />
+    <path d="M6 12h.01M18 12h.01" />
+  </>
+)
+const IcoCalculator = () => (
+  <>
+    <rect width="16" height="20" x="4" y="2" rx="2" />
+    <line x1="8" x2="16" y1="6" y2="6" />
+    <line x1="16" x2="16" y1="14" y2="18" />
+    <path d="M16 10h.01" />
+    <path d="M12 10h.01" />
+    <path d="M8 10h.01" />
+    <path d="M12 14h.01" />
+    <path d="M8 14h.01" />
+    <path d="M12 18h.01" />
+    <path d="M8 18h.01" />
+  </>
+)
+
 /** تبويبات المالك: المفتاح، التسمية، الأيقونة — تُستخدم في القائمة الجانبية وشريط الهاتف */
-const OWNER_TABS: [OwnerTab, string, string][] = [
-  ['overview', 'نظرة عامة', '📊'],
-  ['products', 'المنتجات', '🛍️'],
-  ['categories', 'التصنيفات', '🗂️'],
-  ['announcements', 'الإعلانات', '📣'],
-  ['settings', 'الإعدادات', '⚙️'],
-  ['orders', 'الطلبات', '🧾'],
-  ['merchants', 'التجار', '🏪'],
-  ['wallets', 'المحافظ', '💳'],
-  ['topup-codes', 'أكواد الشحن', '🎟️'],
-  ['discounts', 'أكواد الخصم', '🏷️'],
-  ['customers', 'العملاء', '👥'],
-  ['reviews', 'التقييمات', '⭐'],
-  ['reports', 'التقارير', '📈'],
-  ['log', 'سجل النشاط', '📜'],
-  ['code', 'تغيير الرمز', '🔑'],
+const OWNER_TABS: [OwnerTab, string, ReactNode][] = [
+  ['overview', 'نظرة عامة', (<AdminSvg><IcoChart /></AdminSvg>)],
+  ['products', 'المنتجات', (<AdminSvg><IcoBag /></AdminSvg>)],
+  ['categories', 'التصنيفات', (<AdminSvg><IcoFolder /></AdminSvg>)],
+  ['announcements', 'الإعلانات', (<AdminSvg><IcoMegaphone /></AdminSvg>)],
+  ['settings', 'الإعدادات', (<AdminSvg><IcoGear /></AdminSvg>)],
+  ['orders', 'الطلبات', (<AdminSvg><IcoReceipt /></AdminSvg>)],
+  ['merchants', 'التجار', (<AdminSvg><IcoStore /></AdminSvg>)],
+  ['wallets', 'المحافظ', (<AdminSvg><IcoCard /></AdminSvg>)],
+  ['topup-codes', 'أكواد الشحن', (<AdminSvg><IcoTicket /></AdminSvg>)],
+  ['discounts', 'أكواد الخصم', (<AdminSvg><IcoTag /></AdminSvg>)],
+  ['customers', 'العملاء', (<AdminSvg><IcoUsers /></AdminSvg>)],
+  ['reviews', 'التقييمات', (<AdminSvg><IcoStar /></AdminSvg>)],
+  ['reports', 'التقارير', (<AdminSvg><IcoTrending /></AdminSvg>)],
+  ['log', 'سجل النشاط', (<AdminSvg><IcoList /></AdminSvg>)],
+  ['code', 'تغيير الرمز', (<AdminSvg><IcoKey /></AdminSvg>)],
 ]
 
 interface RpcResult {
@@ -409,15 +559,11 @@ export function Admin() {
       if (s.data) {
         const map = new Map((s.data as { key: string; value: string }[]).map((r) => [r.key, r.value]))
         const rate = map.get('exchange_rate')
-        const earnRaw = Number(map.get('loyalty_earn_per_usd') ?? '')
-        const redeemRaw = Number(map.get('loyalty_redeem_rate') ?? '')
         setSettings({
           exchangeRate: rate ? Number(rate) : null,
           whatsapp: map.get('whatsapp') ?? '',
           messengerId: map.get('messenger_id') ?? '',
           facebookUrl: map.get('facebook_url') ?? '',
-          loyaltyEarnPerUsd: Number.isFinite(earnRaw) && earnRaw > 0 ? earnRaw : 1,
-          loyaltyRedeemRate: Number.isFinite(redeemRaw) && redeemRaw >= 1 ? Math.floor(redeemRaw) : 100,
         })
       }
       if (l.data) {
@@ -1196,8 +1342,6 @@ export function Admin() {
         { key: 'whatsapp', value: settings.whatsapp },
         { key: 'messenger_id', value: settings.messengerId },
         { key: 'facebook_url', value: settings.facebookUrl },
-        { key: 'loyalty_earn_per_usd', value: settings.loyaltyEarnPerUsd != null ? String(settings.loyaltyEarnPerUsd) : '1' },
-        { key: 'loyalty_redeem_rate', value: settings.loyaltyRedeemRate != null ? String(settings.loyaltyRedeemRate) : '100' },
       ]
       for (const r of rows) {
         const { error: e } = await client
@@ -1861,7 +2005,7 @@ export function Admin() {
           <div className="admin-topbar-actions">
             <div className="bell-wrap">
               <button className="bell-btn" aria-label="الطلبات الجديدة" onClick={() => setBellOpen((v) => !v)}>
-                🔔
+                <AdminSvg size={22}><IcoBell /></AdminSvg>
                 {newOrdersCount > 0 ? <span className="bell-badge">{newOrdersCount}</span> : null}
               </button>
               {bellOpen ? (
@@ -1941,12 +2085,12 @@ export function Admin() {
         <div>
           <div className="stat-cards">
             <div className="stat-card stat-new">
-              <span className="stat-icon">🧾</span>
+              <span className="stat-icon"><AdminSvg size={26}><IcoReceipt /></AdminSvg></span>
               <b>{orders.filter((o) => o.status === 'new').length}</b>
               <span>طلبات جديدة</span>
             </div>
             <div className="stat-card stat-revenue">
-              <span className="stat-icon">💵</span>
+              <span className="stat-icon"><AdminSvg size={26}><IcoBanknote /></AdminSvg></span>
               <b>${todayRevenue.toFixed(2)}</b>
               <span>
                 إيراد اليوم
@@ -1954,22 +2098,22 @@ export function Admin() {
               </span>
             </div>
             <div className="stat-card stat-week">
-              <span className="stat-icon">📈</span>
+              <span className="stat-icon"><AdminSvg size={26}><IcoTrending /></AdminSvg></span>
               <b>${weekRevenue.toFixed(2)}</b>
               <span>إيراد آخر 7 أيام</span>
             </div>
             <div className="stat-card stat-products">
-              <span className="stat-icon">🛍️</span>
+              <span className="stat-icon"><AdminSvg size={26}><IcoBag /></AdminSvg></span>
               <b>{stats.visible} / {stats.total}</b>
               <span>منتجات ظاهرة من الإجمالي</span>
             </div>
             <div className="stat-card stat-merchants">
-              <span className="stat-icon">🏪</span>
+              <span className="stat-icon"><AdminSvg size={26}><IcoStore /></AdminSvg></span>
               <b>{merchants.filter((m) => m.active).length}</b>
               <span>تجار نشطون</span>
             </div>
             <div className="stat-card stat-topups">
-              <span className="stat-icon">💳</span>
+              <span className="stat-icon"><AdminSvg size={26}><IcoCard /></AdminSvg></span>
               <b>{pendingTopups}</b>
               <span>طلبات شحن محفظة معلقة</span>
             </div>
@@ -2236,11 +2380,9 @@ export function Admin() {
               <div className="field"><label>رقم الواتساب (بالصيغة الدولية بدون +)</label><input dir="ltr" onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })} value={settings.whatsapp} /></div>
               <div className="field"><label>معرف ماسنجر (Page ID)</label><input dir="ltr" onChange={(e) => setSettings({ ...settings, messengerId: e.target.value })} value={settings.messengerId} /></div>
               <div className="field"><label>رابط صفحة فيسبوك</label><input dir="ltr" onChange={(e) => setSettings({ ...settings, facebookUrl: e.target.value })} value={settings.facebookUrl} /></div>
-              <div className="field"><label>نقاط الولاء — كم نقطة يكسب الزبون لكل $1 من طلب مؤكد (افتراضي 1)</label><input inputMode="decimal" onChange={(e) => setSettings({ ...settings, loyaltyEarnPerUsd: Number(e.target.value) || 1 })} type="number" value={settings.loyaltyEarnPerUsd ?? 1} /></div>
-              <div className="field"><label>نقاط الولاء — كم نقطة مقابل $1 عند الاستبدال في المحفظة (افتراضي 100)</label><input inputMode="numeric" onChange={(e) => setSettings({ ...settings, loyaltyRedeemRate: Number(e.target.value) || 100 })} type="number" value={settings.loyaltyRedeemRate ?? 100} /></div>
             </div>
             <button className="btn btn-primary" disabled={busy} onClick={() => void saveSettings()} style={{ marginTop: 12 }}>حفظ الإعدادات</button>
-            <p className="muted" style={{ marginTop: 10 }}>سعر الصرف الحالي: {settings.exchangeRate?.toLocaleString('en-US') ?? 'غير مضبوط'} جنيه للدولار — يُستخدم في الحاسبة وأسعار المنتجات بالجنيه. نقاط الولاء: يكسب الزبون {settings.loyaltyEarnPerUsd ?? 1} نقطة لكل $1، ويستبدل {settings.loyaltyRedeemRate ?? 100} نقطة بـ $1 رصيد محفظة.</p>
+            <p className="muted" style={{ marginTop: 10 }}>سعر الصرف الحالي: {settings.exchangeRate?.toLocaleString('en-US') ?? 'غير مضبوط'} جنيه للدولار — يُستخدم في الحاسبة وأسعار المنتجات بالجنيه.</p>
           </div>
           <div className="panel" style={{ marginTop: 12 }}>
             <h3>سجل تغييرات سعر الصرف</h3>
@@ -2789,7 +2931,7 @@ export function Admin() {
             </div>
             <div className="stat-cards" style={{ marginTop: 14 }}>
               <div className="stat-card stat-revenue">
-                <span className="stat-icon">💵</span>
+                <span className="stat-icon"><AdminSvg size={26}><IcoBanknote /></AdminSvg></span>
                 <b>${reportStats.revenue.toFixed(2)}</b>
                 <span>
                   الإيراد
@@ -2799,7 +2941,7 @@ export function Admin() {
                 </span>
               </div>
               <div className="stat-card stat-new">
-                <span className="stat-icon">🧾</span>
+                <span className="stat-icon"><AdminSvg size={26}><IcoReceipt /></AdminSvg></span>
                 <b>{reportStats.count}</b>
                 <span>
                   عدد الطلبات
@@ -2807,12 +2949,12 @@ export function Admin() {
                 </span>
               </div>
               <div className="stat-card stat-week">
-                <span className="stat-icon">🧮</span>
+                <span className="stat-icon"><AdminSvg size={26}><IcoCalculator /></AdminSvg></span>
                 <b>${reportStats.avg.toFixed(2)}</b>
                 <span>متوسط قيمة الطلب</span>
               </div>
               <div className="stat-card stat-topups">
-                <span className="stat-icon">🏷️</span>
+                <span className="stat-icon"><AdminSvg size={26}><IcoTag /></AdminSvg></span>
                 <b>${reportStats.discount.toFixed(2)}</b>
                 <span>إجمالي الخصومات</span>
               </div>

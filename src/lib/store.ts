@@ -120,15 +120,11 @@ function rowToCategory(r: Record<string, unknown>): Category {
 function settingsFromRows(rows: { key: string; value: string }[]): Settings {
   const map = new Map(rows.map((r) => [r.key, r.value]))
   const rate = map.get('exchange_rate')
-  const earnRaw = Number(map.get('loyalty_earn_per_usd') ?? '')
-  const redeemRaw = Number(map.get('loyalty_redeem_rate') ?? '')
   return {
     exchangeRate: rate ? Number(rate) : null,
     whatsapp: map.get('whatsapp') ?? '',
     messengerId: map.get('messenger_id') ?? '',
     facebookUrl: map.get('facebook_url') ?? '',
-    loyaltyEarnPerUsd: Number.isFinite(earnRaw) && earnRaw > 0 ? earnRaw : 1,
-    loyaltyRedeemRate: Number.isFinite(redeemRaw) && redeemRaw >= 1 ? Math.floor(redeemRaw) : 100,
   }
 }
 
@@ -282,48 +278,6 @@ export async function setWishlisted(userId: string, productId: string, wished: b
     return !error
   } catch {
     return false
-  }
-}
-
-/** رصيد نقاط الولاء للمستخدم الحالي — null عند غياب الجدول أو عدم الدخول */
-export async function loadLoyaltyBalance(): Promise<number | null> {
-  if (!supabaseConfigured || !supabase) return null
-  try {
-    const { data, error } = await supabase.rpc('loyalty_balance')
-    if (error) return null
-    const res = data as { ok?: boolean; points?: number } | null
-    if (!res?.ok) return null
-    return Number(res.points ?? 0)
-  } catch {
-    return null
-  }
-}
-
-/** منح نقاط طلب مؤكد — صامت تماماً (الطلب نفسه مسجَّل أصلاً) */
-export async function awardLoyaltyPoints(orderId: string): Promise<void> {
-  if (!supabaseConfigured || !supabase) return
-  try {
-    await supabase.rpc('award_loyalty_points', { p_order_id: orderId })
-  } catch {
-    /* تجاهل — النقاط تُراجَع من اللوحة */
-  }
-}
-
-/** استبدال نقاط برصيد محفظة */
-export async function redeemLoyaltyPoints(
-  points: number,
-): Promise<{ ok: true; usd: number; balance: number; wallet: number } | { ok: false; error: string }> {
-  if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
-  const { data, error } = await supabase.rpc('redeem_loyalty_points', { p_points: points })
-  if (error) return { ok: false, error: 'تعذّر استبدال النقاط — حاول مرة أخرى' }
-  const res = data as { ok?: boolean; error?: string; usd?: number; balance?: number; wallet?: number } | null
-  if (!res?.ok)
-    return { ok: false, error: res?.error ?? 'تعذّر استبدال النقاط' }
-  return {
-    ok: true,
-    usd: Number(res.usd ?? 0),
-    balance: Number(res.balance ?? 0),
-    wallet: Number(res.wallet ?? 0),
   }
 }
 

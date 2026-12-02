@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { formatSdg, formatUsd, waLink } from '../lib/format'
 import { priceMain, priceSub, type Currency } from '../lib/currency'
-import { awardLoyaltyPoints, submitOrder } from '../lib/store'
+import { submitOrder } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import type { CartLine, OrderItem, Product, Settings } from '../lib/types'
 import { OfferCountdown } from './OfferCountdown'
@@ -185,8 +185,6 @@ export function CartPage({
       return
     }
     if (res.discountSaved) void recordDiscountUse()
-    // منح نقاط الولاء للطلب المؤكد (للمسجّلين فقط — صامت عند الفشل)
-    if (user) void awardLoyaltyPoints(res.id)
     setPlacedId(res.id)
     setPaidViaWallet(false)
     onClear()
@@ -213,8 +211,6 @@ export function CartPage({
       return
     }
     if (res.discountSaved) void recordDiscountUse()
-    // منح نقاط الولاء للطلب المؤكد (صامت عند الفشل — الدفع نفسه تم)
-    void awardLoyaltyPoints(res.id)
     const { data, error } = await supabase.rpc('pay_with_wallet', { p_order_id: res.id })
     setPlacing(false)
     const rpc = data as { ok?: boolean; error?: string } | null

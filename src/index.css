@@ -147,7 +147,9 @@ input, select, textarea { font-family: inherit; }
 .menu-head b { flex: 1; font-size: 16px; }
 .menu-close { background: none; border: none; color: var(--muted); font-size: 18px; padding: 4px 8px; }
 .menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   background: none;
   border: none;
@@ -158,6 +160,8 @@ input, select, textarea { font-family: inherit; }
   font-weight: 700;
   text-align: right;
 }
+.menu-item-icon { display: inline-flex; flex: none; color: var(--muted); }
+.menu-item.active .menu-item-icon { color: var(--neon); }
 .menu-item.active { background: #06202a; color: var(--neon); }
 .menu-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
 
@@ -688,6 +692,8 @@ input, select, textarea { font-family: inherit; }
   border-color: rgba(0, 212, 255, 0.45); color: var(--neon);
 }
 .admin-nav-icon { font-size: 17px; }
+.admin-nav-icon svg { display: block; }
+.admin-tab svg { vertical-align: -4px; }
 .admin-nav-badge {
   background: var(--red); color: #fff; font-size: 11px; font-weight: 800;
   min-width: 20px; height: 20px; border-radius: 999px;
@@ -708,6 +714,7 @@ input, select, textarea { font-family: inherit; }
 .bell-btn {
   position: relative; background: var(--surface); border: 1px solid var(--border);
   border-radius: 12px; width: 42px; height: 42px; font-size: 19px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .bell-badge {
   position: absolute; top: -6px; inset-inline-start: -6px;
@@ -747,6 +754,7 @@ input, select, textarea { font-family: inherit; }
 .stat-card.stat-merchants { border-top-color: #f472b6; }
 .stat-card.stat-topups { border-top-color: #38bdf8; }
 .stat-icon { font-size: 22px; }
+.stat-icon svg { display: block; }
 .stat-card b { font-size: 24px; color: var(--text); }
 .stat-card span:last-child { color: var(--muted); font-size: 12px; line-height: 1.6; }
 

@@ -44,10 +44,6 @@ export interface Settings {
   whatsapp: string
   messengerId: string
   facebookUrl: string
-  /** نقاط الولاء: كم نقطة يكسبها الزبون لكل 1 دولار (افتراضي 1) */
-  loyaltyEarnPerUsd: number | null
-  /** استبدال النقاط: كم نقطة = 1 دولار رصيد محفظة (افتراضي 100) */
-  loyaltyRedeemRate: number | null
 }
 
 /** تقييم منتج: يظهر في المتجر فقط بعد اعتماد الأدمن */

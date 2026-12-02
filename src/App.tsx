@@ -19,12 +19,12 @@ import type { CartLine } from './lib/types'
 
 /* أيقونات الشريط السفلي — مرسومة بخط رفيع (outline) بأسلوب راية شوب،
    بألوان هوية الرواد شوب (تورث لون الزر: خافتة عند عدم النشاط، سماوية عند النشاط) */
-function NavSvg({ children }: { children: ReactNode }) {
+function NavSvg({ children, size = 24 }: { children: ReactNode; size?: number }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="24"
-      height="24"
+      width={size}
+      height={size}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.8}
@@ -217,7 +217,10 @@ export default function App() {
             onClick={() => go(user ? '/account' : '/login')}
             title={user ? 'حسابي' : 'تسجيل الدخول'}
           >
-            👤
+            <NavSvg size={22}>
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </NavSvg>
           </button>
         </div>
         <div className="header-search">
@@ -244,25 +247,58 @@ export default function App() {
           </button>
         </div>
         <button className={route.name === 'home' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/')}>
-          🏠 الرئيسية
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="m3 9.5 9-7 9 7V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+            <path d="M9 22v-9h6v9" />
+          </NavSvg></span>
+          الرئيسية
         </button>
         <button className={route.name === 'shop' ? 'menu-item active' : 'menu-item'} onClick={() => openShop('all')}>
-          ▦ المتجر
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+            <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+            <path d="M2 7h20" />
+            <path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 10 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 6 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 2 12V7" />
+          </NavSvg></span>
+          المتجر
         </button>
         <button className="menu-item" onClick={() => openShop('all')}>
-          🗂️ التصنيفات
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.2 3.9A2 2 0 0 0 7.52 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+          </NavSvg></span>
+          التصنيفات
         </button>
         <button className={route.name === 'account' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/account')}>
-          👤 حسابي
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </NavSvg></span>
+          حسابي
         </button>
         <button className={route.name === 'wallet' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/wallet')}>
-          💳 محفظتي
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+            <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+            <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+          </NavSvg></span>
+          محفظتي
         </button>
         <button className={route.name === 'security' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/security')}>
-          🔒 الخصوصية والأمان
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </NavSvg></span>
+          الخصوصية والأمان
         </button>
         <button className={route.name === 'track' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/track')}>
-          📦 تتبع طلبك
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="m7.5 4.27 9 5.15" />
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </NavSvg></span>
+          تتبع طلبك
         </button>
         <button
           className="menu-item"
@@ -271,16 +307,29 @@ export default function App() {
             setContactOpen(true)
           }}
         >
-          💬 الدعم
+          <span className="menu-item-icon"><NavSvg size={22}>
+            <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+          </NavSvg></span>
+          الدعم
         </button>
         <div className="menu-foot">
           {user ? (
             <button className="menu-item" onClick={() => void signOut()}>
-              🚪 تسجيل الخروج
+              <span className="menu-item-icon"><NavSvg size={22}>
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" x2="9" y1="12" y2="12" />
+              </NavSvg></span>
+              تسجيل الخروج
             </button>
           ) : (
             <button className="menu-item" onClick={() => nav('/login')}>
-              🔑 تسجيل الدخول
+              <span className="menu-item-icon"><NavSvg size={22}>
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+                <path d="m21 2-9.6 9.6" />
+                <circle cx="7.5" cy="15.5" r="5.5" />
+              </NavSvg></span>
+              تسجيل الدخول
             </button>
           )}
           <div className="muted">ALRWAD SHOP</div>
