@@ -1,22 +1,43 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { AccountPage } from './components/AccountPage'
 import { CartPage } from './components/CartPage'
+import { LoginPage } from './components/LoginPage'
 import { ProductDetail } from './components/ProductDetail'
+import { SecurityPage } from './components/SecurityPage'
 import { Storefront } from './components/Storefront'
+import TrackPage from './components/TrackPage'
+import { WalletPage } from './components/WalletPage'
 import './index.css'
 import { addToCart, cartCount, loadCart, removeLine, saveCart, setQty } from './lib/cart'
+import { loadCurrency, saveCurrency, type Currency } from './lib/currency'
 import { loadStoreData, type StoreData } from './lib/store'
-import { waLink } from './lib/format'
+import { messengerLink, waLink } from './lib/format'
+import { supabase } from './lib/supabase'
 import type { CartLine } from './lib/types'
 
 type Route =
   | { name: 'home' }
+  | { name: 'shop' }
   | { name: 'product'; slug: string }
   | { name: 'cart' }
+  | { name: 'login' }
+  | { name: 'account' }
+  | { name: 'wallet' }
+  | { name: 'security' }
+  | { name: 'track'; number?: string }
 
 function parseHash(): Route {
   const h = window.location.hash.replace(/^#\/?/, '')
   if (h.startsWith('product/')) return { name: 'product', slug: decodeURIComponent(h.slice(8)) }
+  if (h === 'shop') return { name: 'shop' }
   if (h === 'cart') return { name: 'cart' }
+  if (h === 'login') return { name: 'login' }
+  if (h === 'account') return { name: 'account' }
+  if (h === 'wallet') return { name: 'wallet' }
+  if (h === 'security') return { name: 'security' }
+  if (h === 'track') return { name: 'track' }
+  if (h.startsWith('track/')) return { name: 'track', number: decodeURIComponent(h.slice(6)) }
   return { name: 'home' }
 }
 
@@ -29,7 +50,13 @@ export default function App() {
   const [route, setRoute] = useState<Route>(parseHash)
   const [data, setData] = useState<StoreData | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => loadCart())
-  const [catsOpen, setCatsOpen] = useState(false)
+  const [user, setUser] = useState<User | null>(null)
+  const [currency, setCurrency] = useState<Currency>(() => loadCurrency())
+  const [query, setQuery] = useState('')
+  const [shopCat, setShopCat] = useState('all')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
+  const [currencyOpen, setCurrencyOpen] = useState(false)
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash())
@@ -41,11 +68,46 @@ export default function App() {
     void loadStoreData().then(setData)
   }, [])
 
+  // استعادة جلسة Supabase Auth تلقائياً عند التحميل ومتابعة تغيّرها
+  useEffect(() => {
+    if (!supabase) return
+    void supabase.auth.getSession().then(({ data: s }) => setUser(s.session?.user ?? null))
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+    })
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
   useEffect(() => {
     saveCart(cart)
   }, [cart])
 
+  useEffect(() => {
+    saveCurrency(currency)
+  }, [currency])
+
   const updateCart = useCallback((next: CartLine[]) => setCart(next), [])
+
+  const openShop = useCallback((cat: string) => {
+    setShopCat(cat)
+    setMenuOpen(false)
+    go('/shop')
+  }, [])
+
+  const onSearch = useCallback(
+    (q: string) => {
+      setQuery(q)
+      if (route.name !== 'home' && route.name !== 'shop') go('/shop')
+    },
+    [route.name],
+  )
+
+  const signOut = useCallback(async () => {
+    setMenuOpen(false)
+    if (supabase) await supabase.auth.signOut()
+    setUser(null)
+    go('/')
+  }, [])
 
   if (!data) {
     return (
@@ -61,10 +123,27 @@ export default function App() {
   const currentProduct =
     route.name === 'product' ? products.find((p) => p.slug === route.slug) : undefined
 
+  const nav = (hash: string) => {
+    setMenuOpen(false)
+    go(hash)
+  }
+
+  const goTrack = (num?: string) => go(num ? `/track/${num}` : '/track')
+
+  const supportLinks = [
+    { label: 'واتساب الدعم', href: waLink(settings.whatsapp, 'مرحباً الرواد شوب، أحتاج مساعدة.'), cls: 'support-wa' },
+    { label: 'ماسنجر الدعم', href: messengerLink(settings.messengerId), cls: 'support-ms' },
+    { label: 'تليجرام الدعم', href: 'https://t.me/i249i', cls: 'support-tg' },
+    { label: 'صفحتنا على فيسبوك', href: settings.facebookUrl, cls: 'support-fb' },
+  ]
+
   return (
     <div className="app">
       <header className="header">
         <div className="header-inner">
+          <button aria-label="القائمة" className="menu-btn" onClick={() => setMenuOpen(true)}>
+            ☰
+          </button>
           <div className="brand" onClick={() => go('/')} style={{ cursor: 'pointer' }}>
             <img alt="الرواد شوب" src="/brand/logo-v6.webp" />
             <div className="brand-name">
@@ -73,35 +152,128 @@ export default function App() {
             </div>
           </div>
           <div className="header-spacer" />
-          {route.name === 'home' ? (
-            <button className="cats-btn" onClick={() => setCatsOpen(true)}>
-              ☰ التصنيفات
-            </button>
-          ) : null}
-          <button className="cart-btn" onClick={() => go('/cart')}>
-            🛒 السلة
-            {count > 0 ? <span className="cart-count">{count}</span> : null}
+          <button className="currency-btn" onClick={() => setCurrencyOpen(true)} title="تغيير العملة">
+            ⇄ {currency === 'USD' ? 'USD' : 'SDG'}
+          </button>
+          <button
+            aria-label="حسابي"
+            className="account-btn"
+            onClick={() => go(user ? '/account' : '/login')}
+            title={user ? 'حسابي' : 'تسجيل الدخول'}
+          >
+            👤
+          </button>
+        </div>
+        <div className="header-search">
+          <input
+            aria-label="بحث عن المنتجات"
+            className="search-input"
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="بحث عن المنتجات…"
+            value={query}
+          />
+          <button className="search-btn" onClick={() => openShop('all')}>
+            بحث
           </button>
         </div>
       </header>
+
+      {menuOpen ? <div className="menu-backdrop" onClick={() => setMenuOpen(false)} /> : null}
+      <aside className={`menu-drawer ${menuOpen ? 'open' : ''}`}>
+        <div className="menu-head">
+          <img alt="الرواد شوب" src="/brand/logo-v6.webp" />
+          <b>الرواد شوب</b>
+          <button aria-label="إغلاق القائمة" className="menu-close" onClick={() => setMenuOpen(false)}>
+            ✕
+          </button>
+        </div>
+        <button className={route.name === 'home' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/')}>
+          🏠 الرئيسية
+        </button>
+        <button className={route.name === 'shop' ? 'menu-item active' : 'menu-item'} onClick={() => openShop('all')}>
+          ▦ المتجر
+        </button>
+        <button className="menu-item" onClick={() => openShop('all')}>
+          🗂️ التصنيفات
+        </button>
+        <button className={route.name === 'account' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/account')}>
+          👤 حسابي
+        </button>
+        <button className={route.name === 'wallet' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/wallet')}>
+          💳 محفظتي
+        </button>
+        <button className={route.name === 'security' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/security')}>
+          🔒 الخصوصية والأمان
+        </button>
+        <button className={route.name === 'track' ? 'menu-item active' : 'menu-item'} onClick={() => nav('/track')}>
+          📦 تتبع طلبك
+        </button>
+        <button
+          className="menu-item"
+          onClick={() => {
+            setMenuOpen(false)
+            setContactOpen(true)
+          }}
+        >
+          💬 الدعم
+        </button>
+        <div className="menu-foot">
+          {user ? (
+            <button className="menu-item" onClick={() => void signOut()}>
+              🚪 تسجيل الخروج
+            </button>
+          ) : (
+            <button className="menu-item" onClick={() => nav('/login')}>
+              🔑 تسجيل الدخول
+            </button>
+          )}
+          <div className="muted">ALRWAD SHOP</div>
+        </div>
+      </aside>
 
       {route.name === 'home' && (
         <Storefront
           announcements={announcements}
           categories={categories}
-          drawerOpen={catsOpen}
+          currency={currency}
           live={data.live}
-          onCloseDrawer={() => setCatsOpen(false)}
+          mode="home"
           onOpenProduct={(slug) => go(`/product/${slug}`)}
+          onOpenShop={openShop}
+          onQueryChange={setQuery}
+          onShopCat={setShopCat}
           products={products}
+          query={query}
           settings={settings}
+          shopCat={shopCat}
+        />
+      )}
+
+      {route.name === 'shop' && (
+        <Storefront
+          announcements={announcements}
+          categories={categories}
+          currency={currency}
+          live={data.live}
+          mode="shop"
+          onOpenProduct={(slug) => go(`/product/${slug}`)}
+          onOpenShop={openShop}
+          onQueryChange={setQuery}
+          onShopCat={setShopCat}
+          products={products}
+          query={query}
+          settings={settings}
+          shopCat={shopCat}
         />
       )}
 
       {route.name === 'product' && currentProduct && (
         <ProductDetail
+          currency={currency}
           onAdd={(slug, qty, note) => updateCart(addToCart(cart, slug, qty, note))}
-          onBack={() => go('/')}
+          onBack={() => go('/shop')}
+          onGoHome={() => go('/')}
+          onGoShop={() => openShop('all')}
           product={currentProduct}
           settings={settings}
         />
@@ -117,24 +289,149 @@ export default function App() {
 
       {route.name === 'cart' && (
         <CartPage
+          currency={currency}
           lines={cart}
-          onBack={() => go('/')}
+          onBack={() => go('/shop')}
           onClear={() => updateCart([])}
+          onGoWallet={() => go('/wallet')}
+          onGoTrack={(num) => goTrack(num)}
           onQty={(slug, note, qty) => updateCart(setQty(cart, slug, note, qty))}
           onRemove={(slug, note) => updateCart(removeLine(cart, slug, note))}
           products={products}
           settings={settings}
+          user={user}
         />
       )}
 
-      <div className="sticky-bar">
-        <a className="btn btn-wa" href={waLink(settings.whatsapp, 'مرحباً الرواد شوب، أحتاج مساعدة.')} rel="noreferrer" target="_blank">
-          💬 الدعم
-        </a>
-        <button className="btn btn-primary" onClick={() => go('/cart')}>
-          السلة {count > 0 ? `(${count})` : ''}
+      {route.name === 'login' && <LoginPage onBack={() => go('/')} />}
+
+      {route.name === 'account' && (
+        <AccountPage onBack={() => go('/')} onGoLogin={() => go('/login')} onGoWallet={() => go('/wallet')} onGoTrack={(num) => goTrack(num)} user={user} />
+      )}
+
+      {route.name === 'wallet' && (
+        <WalletPage onBack={() => go('/')} onGoLogin={() => go('/login')} settings={settings} user={user} />
+      )}
+
+      {route.name === 'security' && <SecurityPage onBack={() => go('/')} />}
+
+      {route.name === 'track' && <TrackPage initialNumber={route.number} />}
+
+      <footer className="footer">
+        <div className="footer-cols">
+          <div className="footer-col">
+            <div className="footer-brand">
+              <img alt="الرواد شوب" src="/brand/logo-v6.webp" />
+              <b>الرواد شوب</b>
+            </div>
+            <p className="muted">
+              متجرك الموثوق لتفعيل اشتراكات الذكاء الاصطناعي وشحن الألعاب والبطاقات
+              الرقمية وسداد فواتير ستارلينك في السودان. اطلب من داخل الموقع مباشرة.
+            </p>
+          </div>
+          <div className="footer-col">
+            <b>روابط سريعة</b>
+            <button onClick={() => go('/')}>الرئيسية</button>
+            <button onClick={() => openShop('all')}>المتجر</button>
+            <button onClick={() => openShop('all')}>التصنيفات</button>
+            <button onClick={() => go('/account')}>حسابي</button>
+            <button onClick={() => go('/wallet')}>محفظتي</button>
+            <button onClick={() => go('/security')}>الخصوصية والأمان</button>
+            <button onClick={() => go('/track')}>تتبع طلبك</button>
+          </div>
+          <div className="footer-col">
+            <b>تواصل مع الدعم</b>
+            {supportLinks.map((l) => (
+              <a href={l.href} key={l.label} rel="noreferrer" target="_blank">
+                {l.label}
+              </a>
+            ))}
+          </div>
+        </div>
+        <div className="footer-bottom">© 2026 الرواد شوب. جميع الحقوق محفوظة.</div>
+      </footer>
+
+      <nav className="bottom-nav">
+        <button className={route.name === 'home' ? 'active' : ''} onClick={() => go('/')}>
+          <span>🏠</span>
+          الرئيسية
         </button>
-      </div>
+        <button className={route.name === 'shop' ? 'active' : ''} onClick={() => openShop('all')}>
+          <span>▦</span>
+          المتجر
+        </button>
+        <button className={route.name === 'cart' ? 'active' : ''} onClick={() => go('/cart')}>
+          <span>🛒{count > 0 ? <i className="nav-count">{count}</i> : null}</span>
+          السلة
+        </button>
+        <button className={route.name === 'wallet' ? 'active' : ''} onClick={() => go('/wallet')}>
+          <span>💳</span>
+          المحفظة
+        </button>
+        <button onClick={() => setContactOpen(true)}>
+          <span>💬</span>
+          تواصل
+        </button>
+      </nav>
+
+      {contactOpen ? (
+        <>
+          <div className="sheet-backdrop" onClick={() => setContactOpen(false)} />
+          <div className="contact-sheet">
+            <div className="sheet-head">
+              <b>تواصل مع الدعم</b>
+              <button aria-label="إغلاق" className="menu-close" onClick={() => setContactOpen(false)}>
+                ✕
+              </button>
+            </div>
+            {supportLinks.map((l) => (
+              <a className={`btn btn-block ${l.cls}`} href={l.href} key={l.label} rel="noreferrer" target="_blank">
+                {l.label}
+              </a>
+            ))}
+            <p className="muted" style={{ textAlign: 'center', marginTop: 10 }}>
+              لتتبع طلبك احتفظ برقم الطلب.
+              <br />
+              نرد خلال 24 ساعة.
+            </p>
+          </div>
+        </>
+      ) : null}
+
+      {currencyOpen ? (
+        <>
+          <div className="sheet-backdrop" onClick={() => setCurrencyOpen(false)} />
+          <div className="currency-modal">
+            <div className="sheet-head">
+              <b>اختر العملة</b>
+              <button aria-label="إغلاق" className="menu-close" onClick={() => setCurrencyOpen(false)}>
+                ✕
+              </button>
+            </div>
+            <button
+              className={`currency-option ${currency === 'USD' ? 'active' : ''}`}
+              onClick={() => {
+                setCurrency('USD')
+                setCurrencyOpen(false)
+              }}
+            >
+              دولار أمريكي (USD) {currency === 'USD' ? '✓' : ''}
+            </button>
+            <button
+              className={`currency-option ${currency === 'SDG' ? 'active' : ''}`}
+              onClick={() => {
+                setCurrency('SDG')
+                setCurrencyOpen(false)
+              }}
+            >
+              جنيه سوداني (SDG) {currency === 'SDG' ? '✓' : ''}
+            </button>
+            <p className="muted" style={{ textAlign: 'center', marginTop: 10 }}>
+              سيتم تحديث جميع الأسعار تلقائياً عند تغيير العملة.
+            </p>
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

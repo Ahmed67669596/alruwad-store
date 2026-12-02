@@ -13,6 +13,7 @@ export function rowToOrder(r: Record<string, unknown>): Order {
     totalSdg: (r.total_sdg as number | null) ?? null,
     status: (String(r.status ?? 'new') as OrderStatus) ?? 'new',
     createdAt: String(r.created_at),
+    paidViaWallet: Boolean(r.paid_via_wallet),
   }
 }
 
@@ -26,6 +27,8 @@ export async function submitOrder(input: {
   items: OrderItem[]
   totalUsd: number
   totalSdg: number | null
+  /** معرّف مستخدم Supabase Auth عند تسجيل الدخول؛ null للطلب كضيف */
+  userId?: string | null
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
   // يولّد العميل معرّف الطلب بنفسه ويُدرجه دون طلب الصف راجعاً:
@@ -43,6 +46,7 @@ export async function submitOrder(input: {
       items: input.items,
       total_usd: input.totalUsd,
       total_sdg: input.totalSdg,
+      user_id: input.userId ?? null,
       status: 'new',
     })
     if (error) return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }

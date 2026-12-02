@@ -1,24 +1,35 @@
-import { useState } from 'react'
-import { formatSdg, formatUsd, priceLabel, waLink } from '../lib/format'
+import { useEffect, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { formatSdg, formatUsd, waLink } from '../lib/format'
+import { priceMain, priceSub, type Currency } from '../lib/currency'
 import { submitOrder } from '../lib/store'
+import { supabase } from '../lib/supabase'
 import type { CartLine, OrderItem, Product, Settings } from '../lib/types'
 
 export function CartPage({
   lines,
   products,
   settings,
+  currency,
+  user,
   onQty,
   onRemove,
   onClear,
   onBack,
+  onGoWallet,
+  onGoTrack,
 }: {
   lines: CartLine[]
   products: Product[]
   settings: Settings
+  currency: Currency
+  user: User | null
   onQty: (slug: string, note: string, qty: number) => void
   onRemove: (slug: string, note: string) => void
   onClear: () => void
   onBack: () => void
+  onGoWallet: () => void
+  onGoTrack: (num: string) => void
 }) {
   const bySlug = new Map(products.map((p) => [p.slug, p]))
   const pricedLines = lines.filter((l) => bySlug.get(l.slug)?.priceUsd != null)
@@ -34,16 +45,55 @@ export function CartPage({
   const [custPhone, setCustPhone] = useState('')
   const [placing, setPlacing] = useState(false)
   const [placedId, setPlacedId] = useState<string | null>(null)
+  const [paidViaWallet, setPaidViaWallet] = useState(false)
   const [placeError, setPlaceError] = useState('')
+  const [balance, setBalance] = useState<number | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const orderNum = placedId ? placedId.slice(0, 8).toUpperCase() : ''
+
+  const copyOrderNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(`#${orderNum}`)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setPlaceError('تعذّر النسخ — انسخ الرقم يدوياً.')
+    }
+  }
+
+  // رصيد المحفظة للمستخدم المسجل (صامت عند غياب الجدول قبل تطبيق الترحيل)
+  useEffect(() => {
+    if (!user || !supabase) {
+      setBalance(null)
+      return
+    }
+    let alive = true
+    void supabase
+      .from('wallets')
+      .select('balance_usd')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return
+        if (error) {
+          setBalance(null)
+          return
+        }
+        setBalance(data ? Number(data.balance_usd ?? 0) : 0)
+      })
+    return () => {
+      alive = false
+    }
+  }, [user])
 
   const phoneDigits = custPhone.replace(/[^\d]/g, '')
   const canConfirm = custName.trim().length >= 2 && phoneDigits.length >= 9 && !placing
+  const canPayWallet =
+    user != null && totalUsd > 0 && balance != null && balance >= totalUsd && !placing
 
-  const confirmOrder = async () => {
-    if (!canConfirm) return
-    setPlacing(true)
-    setPlaceError('')
-    const items: OrderItem[] = lines
+  const buildItems = (): OrderItem[] =>
+    lines
       .map((l) => {
         const p = bySlug.get(l.slug)
         if (!p) return null
@@ -56,12 +106,18 @@ export function CartPage({
         } as OrderItem
       })
       .filter((x): x is OrderItem => x !== null)
+
+  const confirmOrder = async () => {
+    if (!canConfirm) return
+    setPlacing(true)
+    setPlaceError('')
     const res = await submitOrder({
       customerName: custName.trim(),
       customerPhone: phoneDigits,
-      items,
+      items: buildItems(),
       totalUsd,
       totalSdg,
+      userId: user?.id ?? null,
     })
     setPlacing(false)
     if (!res.ok) {
@@ -69,6 +125,43 @@ export function CartPage({
       return
     }
     setPlacedId(res.id)
+    setPaidViaWallet(false)
+    onClear()
+  }
+
+  /** الدفع من المحفظة: يُنشئ الطلب أولاً ثم يخصم المبلغ عبر دالة pay_with_wallet */
+  const confirmWithWallet = async () => {
+    if (!canPayWallet || !user || !supabase) return
+    setPlacing(true)
+    setPlaceError('')
+    const res = await submitOrder({
+      customerName: custName.trim() || user.email || 'عميل',
+      customerPhone: phoneDigits || '',
+      items: buildItems(),
+      totalUsd,
+      totalSdg,
+      userId: user.id,
+    })
+    if (!res.ok) {
+      setPlacing(false)
+      setPlaceError(res.error)
+      return
+    }
+    const { data, error } = await supabase.rpc('pay_with_wallet', { p_order_id: res.id })
+    setPlacing(false)
+    const rpc = data as { ok?: boolean; error?: string } | null
+    if (error || !rpc?.ok) {
+      // الطلب مسجَّل أصلاً؛ الدفع من المحفظة فقط هو ما تعذّر — يبقى طلباً عادياً
+      setPlacedId(res.id)
+      setPaidViaWallet(false)
+      setPlaceError(
+        rpc?.error ?? 'تعذّر الدفع من المحفظة — تم تسجيل طلبك وسنراسلك للتأكيد والدفع.',
+      )
+      onClear()
+      return
+    }
+    setPlacedId(res.id)
+    setPaidViaWallet(true)
     onClear()
   }
 
@@ -78,11 +171,24 @@ export function CartPage({
       <h1 style={{ textAlign: 'right' }}>🛒 السلة</h1>
       {placedId ? (
         <div className="panel">
-          <h3>✅ تم تأكيد طلبك</h3>
+          <h3>✅ تم تأكيد طلبك{paidViaWallet ? ' والدفع من المحفظة' : ''}</h3>
+          {placeError ? <div className="error">{placeError}</div> : null}
+          <div className="order-number-box">
+            <div className="order-label">رقم طلبك — احتفظ به لتتبع طلبك</div>
+            <div className="order-number">#{orderNum}</div>
+            <div className="order-actions">
+              <button className="btn btn-sm" onClick={() => void copyOrderNumber()}>
+                {copied ? 'تم النسخ ✓' : 'انسخ الرقم'}
+              </button>
+              <button className="btn btn-sm" onClick={() => onGoTrack(orderNum)}>
+                تتبع طلبك بهذا الرقم
+              </button>
+            </div>
+          </div>
           <p>
-            رقم الطلب: <b dir="ltr">#{placedId.slice(0, 8).toUpperCase()}</b>
-            <br />
-            احتفظ برقم الطلب — سنراسلك على واتساب للتأكيد والدفع.
+            {paidViaWallet
+              ? 'تم خصم المبلغ من رصيد محفظتك — احتفظ برقم الطلب للمتابعة.'
+              : 'احتفظ برقم الطلب — سنراسلك على واتساب للتأكيد والدفع.'}
           </p>
           <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, `مرحباً الرواد شوب، أحتاج مساعدة بخصوص طلبي #${placedId.slice(0, 8).toUpperCase()}.`)} rel="noreferrer" target="_blank">
             تواصل مع الدعم
@@ -103,10 +209,6 @@ export function CartPage({
             const p = bySlug.get(l.slug)
             if (!p) return null
             const lineUsd = p.priceUsd != null ? p.priceUsd * l.qty : null
-            const lineSdg =
-              lineUsd != null && settings.exchangeRate != null
-                ? lineUsd * settings.exchangeRate
-                : null
             return (
               <div className="cart-line" key={`${l.slug}::${l.note}`}>
                 {p.imageUrl ? (
@@ -119,8 +221,9 @@ export function CartPage({
                   {l.note ? <small>الفئة: {l.note}</small> : null}
                   <small>
                     {p.priceUsd != null
-                      ? `${priceLabel(p.priceKind, p.priceUsd)}${p.priceNote ? ` — ${p.priceNote}` : ''}`
+                      ? priceMain(p.priceUsd, p.priceKind, currency, settings.exchangeRate)
                       : 'السعر يتأكد في الخاص'}
+                    {p.priceNote ? ` — ${p.priceNote}` : ''}
                   </small>
                   <div className="qty-row" style={{ marginTop: 8 }}>
                     <button className="qty-btn" onClick={() => onQty(l.slug, l.note, l.qty - 1)} style={{ width: 40, height: 40, fontSize: 18 }}>−</button>
@@ -135,8 +238,11 @@ export function CartPage({
                   </div>
                 </div>
                 <div className="cart-line-price">
-                  {lineUsd != null ? formatUsd(lineUsd) : '—'}
-                  {lineSdg != null ? <div style={{ fontSize: 11, color: '#94a3b8' }}>≈ {formatSdg(lineSdg)}</div> : null}
+                  {lineUsd != null ? priceMain(lineUsd, 'exact', currency, settings.exchangeRate) : '—'}
+                  {(() => {
+                    const sub = lineUsd != null ? priceSub(lineUsd, 'exact', currency, settings.exchangeRate) : null
+                    return sub ? <div style={{ fontSize: 11, color: '#94a3b8' }}>{sub}</div> : null
+                  })()}
                 </div>
               </div>
             )
@@ -146,16 +252,47 @@ export function CartPage({
             <div><span>عدد المنتجات</span><b>{lines.reduce((n, l) => n + l.qty, 0)}</b></div>
             {totalUsd > 0 ? (
               <>
-                <div><span>الإجمالي بالدولار</span><b>{formatUsd(totalUsd)}</b></div>
-                {totalSdg != null ? (
-                  <div className="grand"><span>الإجمالي بالجنيه</span><span>≈ {formatSdg(totalSdg)}</span></div>
-                ) : null}
+                <div>
+                  <span>الإجمالي {currency === 'SDG' ? 'بالجنيه' : 'بالدولار'}</span>
+                  <b>{priceMain(totalUsd, 'exact', currency, settings.exchangeRate)}</b>
+                </div>
+                {(() => {
+                  const sub = priceSub(totalUsd, 'exact', currency, settings.exchangeRate)
+                  return sub ? (
+                    <div><span>{currency === 'SDG' ? 'بالدولار' : 'بالجنيه'}</span><b>{sub}</b></div>
+                  ) : null
+                })()}
               </>
             ) : null}
             {hasUnpriced ? (
               <div><span>ملاحظة</span><b>بعض الأسعار تُؤكَّد في الخاص</b></div>
             ) : null}
           </div>
+
+          {user && balance != null && totalUsd > 0 ? (
+            <div className="panel" style={{ marginTop: 16 }}>
+              <h3>💳 الدفع من المحفظة</h3>
+              <p className="muted">
+                رصيد محفظتك: <b>{formatUsd(balance)}</b>
+                {settings.exchangeRate ? ` (≈ ${formatSdg(balance * settings.exchangeRate)})` : ''}
+              </p>
+              {canPayWallet ? (
+                <button className="btn btn-primary btn-block" disabled={placing} onClick={() => void confirmWithWallet()}>
+                  {placing ? 'جارٍ الدفع…' : `ادفع من المحفظة (${priceMain(totalUsd, 'exact', currency, settings.exchangeRate)})`}
+                </button>
+              ) : (
+                <p className="muted">
+                  رصيدك لا يكفي لهذا الطلب.{' '}
+                  <button
+                    onClick={onGoWallet}
+                    style={{ background: 'none', border: 'none', color: '#00d4ff', fontWeight: 700, fontSize: 14, padding: 0 }}
+                  >
+                    اشحن محفظتك
+                  </button>
+                </p>
+              )}
+            </div>
+          ) : null}
 
           <div className="panel" style={{ marginTop: 16 }}>
             <h3>تأكيد الطلب</h3>

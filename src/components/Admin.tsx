@@ -33,6 +33,8 @@ type OwnerTab =
   | 'settings'
   | 'orders'
   | 'merchants'
+  | 'wallets'
+  | 'topup-codes'
   | 'log'
   | 'code'
 type MerchantTab = 'my-products' | 'my-orders'
@@ -43,9 +45,43 @@ interface RpcResult {
   merchant_id?: string | null
   merchant_name?: string | null
   id?: string | null
+  codes?: string[] | null
   error?: string | null
   locked_until?: string | null
   code_set?: boolean
+}
+
+interface Topup {
+  id: string
+  userId: string
+  amountUsd: number
+  method: string
+  reference: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+  reviewedAt: string | null
+  userName: string
+  userPhone: string
+}
+
+interface WalletUser {
+  userId: string
+  balanceUsd: number
+  updatedAt: string
+  userName: string
+  userPhone: string
+}
+
+interface TopupCode {
+  id: string
+  code: string
+  amountUsd: number
+  status: 'unused' | 'used' | 'revoked'
+  usedBy: string | null
+  usedAt: string | null
+  createdAt: string
+  userName: string
+  userPhone: string
 }
 
 async function callRpc(
@@ -133,6 +169,11 @@ export function Admin() {
   const [log, setLog] = useState<AdminLogEntry[]>([])
   const [orders, setOrders] = useState<Order[]>([])
   const [merchants, setMerchants] = useState<Merchant[]>([])
+  const [topups, setTopups] = useState<Topup[]>([])
+  const [walletUsers, setWalletUsers] = useState<WalletUser[]>([])
+  const [topupCodes, setTopupCodes] = useState<TopupCode[]>([])
+  const [genAmount, setGenAmount] = useState<number>(10)
+  const [genCount, setGenCount] = useState<number>(10)
   const [loading, setLoading] = useState(false)
 
   const [editProduct, setEditProduct] = useState<Partial<Product> | null>(null)
@@ -197,7 +238,7 @@ export function Admin() {
     if (!client) return
     setLoading(true)
     try {
-      const [p, c, a, s, l, o, m] = await Promise.all([
+      const [p, c, a, s, l, o, m, t, w, pf, tc] = await Promise.all([
         client.from('products').select('*').order('sort_order'),
         client.from('categories').select('*').order('sort_order'),
         client.from('announcements').select('*').order('sort_order'),
@@ -205,6 +246,10 @@ export function Admin() {
         client.from('admin_log').select('*').order('created_at', { ascending: false }).limit(50),
         client.from('orders').select('*').order('created_at', { ascending: false }).limit(100),
         client.from('merchants').select('*').order('created_at', { ascending: true }),
+        client.from('wallet_topups').select('*').order('created_at', { ascending: false }).limit(100),
+        client.from('wallets').select('*').order('updated_at', { ascending: false }).limit(200),
+        client.from('profiles').select('*').limit(500),
+        client.from('topup_codes').select('*').order('created_at', { ascending: false }).limit(200),
       ])
       if (p.data) setProducts((p.data as Record<string, unknown>[]).map(mapProductRow))
       if (c.data) {
@@ -257,6 +302,70 @@ export function Admin() {
             active: Boolean(r.active),
             createdAt: String(r.created_at),
           })),
+        )
+      }
+      // المحافظ: ادمج الأسماء/الأرقام من profiles في JS عبر خريطة userId
+      // (لا تضمين عبر PostgREST — المفاتيح الأجنبية تشير إلى auth.users وليس profiles)
+      const profileMap = new Map<string, { name: string; phone: string }>()
+      if (pf.data) {
+        for (const r of pf.data as Record<string, unknown>[]) {
+          profileMap.set(String(r.id), {
+            name: String(r.name ?? ''),
+            phone: String(r.phone ?? ''),
+          })
+        }
+      }
+      const profileName = (userId: string) => profileMap.get(userId)?.name || userId.slice(0, 8)
+      const profilePhone = (userId: string) => profileMap.get(userId)?.phone ?? ''
+      if (t.data) {
+        setTopups(
+          (t.data as Record<string, unknown>[]).map((r) => {
+            const userId = String(r.user_id)
+            return {
+              id: String(r.id),
+              userId,
+              amountUsd: Number(r.amount_usd ?? 0),
+              method: String(r.method ?? ''),
+              reference: String(r.reference ?? ''),
+              status: (r.status as Topup['status']) ?? 'pending',
+              createdAt: String(r.created_at),
+              reviewedAt: (r.reviewed_at as string | null) ?? null,
+              userName: profileName(userId),
+              userPhone: profilePhone(userId),
+            }
+          }),
+        )
+      }
+      if (w.data) {
+        setWalletUsers(
+          (w.data as Record<string, unknown>[]).map((r) => {
+            const userId = String(r.user_id)
+            return {
+              userId,
+              balanceUsd: Number(r.balance_usd ?? 0),
+              updatedAt: String(r.updated_at),
+              userName: profileName(userId),
+              userPhone: profilePhone(userId),
+            }
+          }),
+        )
+      }
+      if (tc.data) {
+        setTopupCodes(
+          (tc.data as Record<string, unknown>[]).map((r) => {
+            const usedBy = (r.used_by as string | null) ?? null
+            return {
+              id: String(r.id),
+              code: String(r.code),
+              amountUsd: Number(r.amount_usd ?? 0),
+              status: (r.status as TopupCode['status']) ?? 'unused',
+              usedBy,
+              usedAt: (r.used_at as string | null) ?? null,
+              createdAt: String(r.created_at),
+              userName: usedBy ? profileName(usedBy) : '',
+              userPhone: usedBy ? profilePhone(usedBy) : '',
+            }
+          }),
         )
       }
     } finally {
@@ -680,6 +789,78 @@ export function Admin() {
     else await loadMerchant()
   }
 
+  const reviewTopup = async (id: string, approve: boolean) => {
+    const client = adminClient()
+    if (!client) return
+    setError('')
+    const res = await callRpc(approve ? 'approve_topup' : 'reject_topup', { p_id: id }, client)
+    if (!res.ok) {
+      setError(res.error ?? 'تعذر مراجعة الطلب')
+      return
+    }
+    setNotice(approve ? 'تم قبول طلب الشحن' : 'تم رفض طلب الشحن')
+    void loadAll()
+  }
+
+  const generateTopupCodes = async () => {
+    const client = adminClient()
+    if (!client) return
+    if (!genAmount || genAmount <= 0 || !genCount || genCount < 1 || genCount > 100) {
+      setError('أدخل مبلغاً أكبر من صفر وعدداً بين 1 و 100')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const res = await callRpc(
+        'generate_topup_codes',
+        { p_amount: String(genAmount), p_count: String(genCount) },
+        client,
+      )
+      if (!res.ok) {
+        setError(res.error ?? 'تعذر توليد الأكواد')
+        return
+      }
+      const codes = res.codes ?? []
+      setNotice(
+        codes.length > 0
+          ? `تم توليد ${codes.length} كود بقيمة $${genAmount}: ${codes.join('، ')}`
+          : 'تم توليد الأكواد',
+      )
+      await logAction('توليد أكواد شحن', `${codes.length} كود بقيمة $${genAmount}`)
+      void loadAll()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const revokeTopupCode = async (id: string) => {
+    const client = adminClient()
+    if (!client) return
+    setError('')
+    const { error: e } = await client.from('topup_codes').update({ status: 'revoked' }).eq('id', id)
+    if (e) {
+      setError(e.message)
+      return
+    }
+    setNotice('تم إلغاء الكود')
+    void loadAll()
+  }
+
+  const deleteTopupCode = async (c: TopupCode) => {
+    const client = adminClient()
+    if (!client) return
+    if (!confirm(`حذف الكود «${c.code}» نهائياً؟`)) return
+    setError('')
+    const { error: e } = await client.from('topup_codes').delete().eq('id', c.id)
+    if (e) {
+      setError(e.message)
+      return
+    }
+    setNotice('تم حذف الكود')
+    void loadAll()
+  }
+
   const createMerchant = async () => {
     const client = adminClient()
     if (!client) return
@@ -991,6 +1172,8 @@ export function Admin() {
             ['settings', 'الإعدادات'],
             ['orders', `الطلبات (${orders.length})`],
             ['merchants', `التجار (${merchants.length})`],
+            ['wallets', `المحافظ (${topups.filter((t) => t.status === 'pending').length})`],
+            ['topup-codes', 'أكواد الشحن'],
             ['log', 'سجل النشاط'],
             ['code', 'تغيير الرمز'],
           ] as [OwnerTab, string][]
@@ -1266,6 +1449,164 @@ export function Admin() {
         </div>
       )}
 
+      {ownerTab === 'wallets' && (
+        <div>
+          <div className="panel" style={{ overflowX: 'auto' }}>
+            <h3>طلبات شحن المحفظة</h3>
+            {topups.length === 0 ? <p className="muted">لا توجد طلبات شحن بعد.</p> : null}
+            {topups.length > 0 ? (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>المستخدم</th>
+                    <th>المبلغ</th>
+                    <th>الطريقة</th>
+                    <th>المرجع</th>
+                    <th>التاريخ</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topups.map((t) => (
+                    <tr key={t.id}>
+                      <td>
+                        <b>{t.userName}</b>
+                        {t.userPhone ? <span className="muted" dir="ltr"> — {t.userPhone}</span> : null}
+                      </td>
+                      <td>${t.amountUsd}</td>
+                      <td>{t.method}</td>
+                      <td>{t.reference || '—'}</td>
+                      <td>{new Date(t.createdAt).toLocaleString('ar')}</td>
+                      <td>
+                        {t.status === 'pending' ? 'قيد المراجعة' : t.status === 'approved' ? 'مقبول' : 'مرفوض'}
+                      </td>
+                      <td>
+                        {t.status === 'pending' ? (
+                          <div className="row-actions">
+                            <button className="btn btn-sm btn-primary" onClick={() => void reviewTopup(t.id, true)}>
+                              قبول
+                            </button>
+                            <button className="btn btn-sm btn-danger" onClick={() => void reviewTopup(t.id, false)}>
+                              رفض
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+          <div className="panel" style={{ marginTop: 12, overflowX: 'auto' }}>
+            <h3>أرصدة المستخدمين</h3>
+            {walletUsers.length === 0 ? <p className="muted">لا توجد محافظ بعد — تُنشأ المحفظة تلقائياً عند تسجيل أول مستخدم.</p> : null}
+            {walletUsers.length > 0 ? (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>المستخدم</th>
+                    <th>الرصيد</th>
+                    <th>آخر تحديث</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {walletUsers.map((w) => (
+                    <tr key={w.userId}>
+                      <td>
+                        <b>{w.userName}</b>
+                        {w.userPhone ? <span className="muted" dir="ltr"> — {w.userPhone}</span> : null}
+                      </td>
+                      <td>${w.balanceUsd}</td>
+                      <td>{new Date(w.updatedAt).toLocaleString('ar')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {ownerTab === 'topup-codes' && (
+        <div>
+          <div className="panel">
+            <h3>توليد أكواد شحن</h3>
+            <p className="muted">ولّد أكواداً بقيمة موحدة ووزّعها على الزبائن؛ يستبدل الزبون الكود من حسابه فيُضاف المبلغ إلى رصيده فوراً. الكود يُستعمل مرة واحدة فقط.</p>
+            <div className="form-grid two">
+              <div className="field"><label>المبلغ بالدولار *</label><input inputMode="decimal" onChange={(e) => setGenAmount(Number(e.target.value) || 0)} type="number" value={genAmount || ''} /></div>
+              <div className="field"><label>العدد (1 – 100) *</label><input inputMode="numeric" onChange={(e) => setGenCount(Number(e.target.value) || 0)} type="number" value={genCount || ''} /></div>
+            </div>
+            <button
+              className="btn btn-primary"
+              disabled={busy || !genAmount || genAmount <= 0 || !genCount || genCount < 1 || genCount > 100}
+              onClick={() => void generateTopupCodes()}
+              style={{ marginTop: 12 }}
+            >
+              توليد أكواد
+            </button>
+          </div>
+          <div className="panel" style={{ marginTop: 12, overflowX: 'auto' }}>
+            <h3>أكواد الشحن</h3>
+            {topupCodes.length === 0 ? <p className="muted">لا توجد أكواد شحن بعد — ولّد أول دفعة من النموذج أعلاه.</p> : null}
+            {topupCodes.length > 0 ? (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>الكود</th>
+                    <th>المبلغ</th>
+                    <th>الحالة</th>
+                    <th>الاستعمال</th>
+                    <th>أُنشئ في</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topupCodes.map((c) => (
+                    <tr key={c.id}>
+                      <td dir="ltr"><b>{c.code}</b></td>
+                      <td>${c.amountUsd}</td>
+                      <td>
+                        {c.status === 'unused' ? 'غير مستعمل' : c.status === 'used' ? 'مستعمل' : 'ملغي'}
+                      </td>
+                      <td>
+                        {c.status === 'used' ? (
+                          <span>
+                            <b>{c.userName}</b>
+                            {c.userPhone ? <span className="muted" dir="ltr"> — {c.userPhone}</span> : null}
+                            {c.usedAt ? <span className="muted"> — {new Date(c.usedAt).toLocaleString('ar')}</span> : null}
+                          </span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>{new Date(c.createdAt).toLocaleString('ar')}</td>
+                      <td>
+                        {c.status === 'unused' ? (
+                          <div className="row-actions">
+                            <button className="btn btn-sm" onClick={() => void revokeTopupCode(c.id)}>
+                              إلغاء
+                            </button>
+                            <button className="btn btn-sm btn-danger" onClick={() => void deleteTopupCode(c)}>
+                              حذف
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        </div>
+      )}
+
       {ownerTab === 'log' && (
         <div className="panel">
           <h3>سجل النشاط</h3>
@@ -1302,13 +1643,32 @@ function OrdersTable({
   onStatus: (id: string, status: OrderStatus) => void
 }) {
   const statuses: OrderStatus[] = ['new', 'preparing', 'delivering', 'done', 'cancelled']
+  const [query, setQuery] = useState('')
+  const filtered = orders.filter((o) => {
+    const q = query.trim().replace(/#/g, '').toUpperCase()
+    if (!q) return true
+    return o.id.slice(0, 8).toUpperCase().includes(q)
+  })
   return (
     <div className="panel">
       <h3>الطلبات</h3>
       {orders.length === 0 ? (
         <p className="muted">لا توجد طلبات بعد — الطلبات التي يؤكدها الزبائن من السلة تظهر هنا.</p>
+      ) : (
+        <div className="field">
+          <label>بحث برقم الطلب</label>
+          <input
+            dir="ltr"
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="#XXXXXXXX"
+            value={query}
+          />
+        </div>
+      )}
+      {orders.length > 0 && filtered.length === 0 ? (
+        <p className="muted">لا توجد طلبات مطابقة لهذا الرقم.</p>
       ) : null}
-      {orders.map((o) => (
+      {filtered.map((o) => (
         <div key={o.id} style={{ borderBottom: '1px solid #1e293b', padding: '12px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <span>

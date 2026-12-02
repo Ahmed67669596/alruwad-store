@@ -87,6 +87,7 @@ export interface Order {
   totalSdg: number | null
   status: OrderStatus
   createdAt: string
+  paidViaWallet?: boolean
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

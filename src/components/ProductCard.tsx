@@ -1,4 +1,4 @@
-import { priceLabel, usdToSdg, formatSdg } from '../lib/format'
+import { priceMain, priceSub, type Currency } from '../lib/currency'
 import type { Product, Settings } from '../lib/types'
 
 export function ProductImage({ product, large = false }: { product: Product; large?: boolean }) {
@@ -12,29 +12,39 @@ export function ProductImage({ product, large = false }: { product: Product; lar
   )
 }
 
+/**
+ * بطاقة منتج على طراز الراية: صورة عمودية طويلة (~3:4) بخلفية متدرجة داكنة
+ * وحدود نيون رفيعة، شعار المتجر الصغير أعلى البطاقة، شعار العلامة في الوسط،
+ * شريط أسفله فيه نطاق المتجر ثم اسم المنتج بخط عريض، والسعر تحته
+ * (الاستثناء من بطاقة الراية: الأسعار تظل ظاهرة بقرار المالك).
+ * البطاقة كلها رابط لصفحة التفاصيل.
+ */
 export function ProductCard({
   product,
   settings,
+  currency,
   onOpen,
 }: {
   product: Product
   settings: Settings
+  currency: Currency
   onOpen: (slug: string) => void
 }) {
-  const sdg =
-    product.priceUsd != null ? usdToSdg(product.priceUsd, settings.exchangeRate) : null
   return (
-    <div className="card" onClick={() => onOpen(product.slug)} role="button">
-      <div className="card-img">
+    <div className="rcard" onClick={() => onOpen(product.slug)} role="button">
+      <div className="rcard-img">
+        <img alt="" className="rcard-shop-mark" src="/brand/logo-v6.webp" />
         <ProductImage product={product} />
       </div>
-      <div className="card-name">{product.nameAr}</div>
-      <div className="card-price">
-        {priceLabel(product.priceKind, product.priceUsd)}
+      <div className="rcard-strip" dir="ltr">alrwad-shop.vercel.app</div>
+      <div className="rcard-name">{product.nameAr}</div>
+      <div className="rcard-price">
+        {priceMain(product.priceUsd, product.priceKind, currency, settings.exchangeRate)}
+        {(() => {
+          const sub = priceSub(product.priceUsd, product.priceKind, currency, settings.exchangeRate)
+          return sub ? <small>{sub}</small> : null
+        })()}
         {product.priceNote ? <small>{product.priceNote}</small> : null}
-        {sdg != null && product.priceKind !== 'exact' ? (
-          <small>≈ {formatSdg(sdg)}</small>
-        ) : null}
       </div>
     </div>
   )

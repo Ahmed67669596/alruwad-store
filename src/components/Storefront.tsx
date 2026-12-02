@@ -1,20 +1,21 @@
-import { useMemo, useState } from 'react'
-import { formatSdg, formatUsd, messengerLink, waLink } from '../lib/format'
+import { useEffect, useMemo, useState } from 'react'
+import { formatSdg, formatUsd } from '../lib/format'
+import { priceMain, type Currency } from '../lib/currency'
 import type { Product, Settings } from '../lib/types'
-import { ProductCard } from './ProductCard'
+import { ProductCard, ProductImage } from './ProductCard'
 
-function brandsOf(list: Product[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const p of list) {
-    const b = (p.brand ?? '').trim()
-    if (b && !seen.has(b)) {
-      seen.add(b)
-      out.push(b)
-    }
-  }
-  return out
+const CAT_ICONS: Record<string, string> = {
+  ai: '🤖',
+  starlink: '📡',
+  games: '🎮',
+  cards: '💳',
+  crypto: '🪙',
+  other: '🌐',
 }
+
+const HERO_SLUGS = ['chatgpt-plus', 'starlink-residential', 'freefire-direct']
+
+type SortKey = 'popular' | 'priceAsc' | 'priceDesc' | 'name'
 
 export function Storefront({
   products,
@@ -22,62 +23,36 @@ export function Storefront({
   announcements,
   settings,
   live,
+  currency,
+  query,
+  onQueryChange,
+  mode,
+  shopCat,
+  onShopCat,
+  onOpenShop,
   onOpenProduct,
-  drawerOpen,
-  onCloseDrawer,
 }: {
   products: Product[]
   categories: { key: string; name: string; blurb: string; sortOrder: number }[]
   announcements: { id: string; text: string }[]
   settings: Settings
   live: boolean
+  currency: Currency
+  query: string
+  onQueryChange: (q: string) => void
+  mode: 'home' | 'shop'
+  shopCat: string
+  onShopCat: (c: string) => void
+  onOpenShop: (cat: string) => void
   onOpenProduct: (slug: string) => void
-  drawerOpen: boolean
-  onCloseDrawer: () => void
 }) {
-  const [query, setQuery] = useState('')
-  const [cat, setCat] = useState<string>('all')
-  const [brand, setBrand] = useState<string | null>(null)
+  const [sort, setSort] = useState<SortKey>('popular')
+  const [page, setPage] = useState(1)
+  const [slide, setSlide] = useState(0)
   const [calcUsd, setCalcUsd] = useState('')
   const [calcRate, setCalcRate] = useState('')
 
-  const selectCat = (c: string) => {
-    setCat(c)
-    setBrand(null)
-    onCloseDrawer()
-  }
-
-  const selectBrand = (b: string) => {
-    setBrand(b)
-    onCloseDrawer()
-  }
-
-  const filtered = useMemo(() => {
-    const q = query.trim()
-    return products.filter((p) => {
-      if (cat !== 'all' && p.category !== cat) return false
-      if (brand && (p.brand ?? '').trim() !== brand) return false
-      if (!q) return true
-      return (
-        p.nameAr.includes(q) ||
-        (p.nameEn ?? '').toLowerCase().includes(q.toLowerCase()) ||
-        p.description.includes(q) ||
-        (p.brand ?? '').includes(q)
-      )
-    })
-  }, [products, query, cat, brand])
-
-  // تجميع المنتجات المعروضة حسب العلامة؛ بلا علامة تذهب تحت «أخرى»
-  const grouped = useMemo(() => {
-    const groups = new Map<string, Product[]>()
-    for (const p of filtered) {
-      const b = (p.brand ?? '').trim() || 'أخرى'
-      const arr = groups.get(b) ?? []
-      arr.push(p)
-      groups.set(b, arr)
-    }
-    return [...groups.entries()]
-  }, [filtered])
+  const searching = query.trim().length > 0
 
   const counts = useMemo(() => {
     const m = new Map<string, number>()
@@ -85,119 +60,249 @@ export function Storefront({
     return m
   }, [products])
 
-  // العلامات الظاهرة تحت العنصر المختار في الشريط الجانبي
-  const activeBrands = useMemo(() => {
-    if (cat === 'all') return brandsOf(products)
-    return brandsOf(products.filter((p) => p.category === cat))
-  }, [products, cat])
+  const filtered = useMemo(() => {
+    const q = query.trim()
+    const qLower = q.toLowerCase()
+    return products.filter((p) => {
+      if (shopCat !== 'all' && p.category !== shopCat) return false
+      if (!q) return true
+      return (
+        p.nameAr.includes(q) ||
+        (p.nameEn ?? '').toLowerCase().includes(qLower) ||
+        p.description.includes(q) ||
+        (p.brand ?? '').includes(q)
+      )
+    })
+  }, [products, query, shopCat])
+
+  const sorted = useMemo(() => {
+    const arr = [...filtered]
+    if (sort === 'priceAsc') arr.sort((a, b) => (a.priceUsd ?? Infinity) - (b.priceUsd ?? Infinity))
+    else if (sort === 'priceDesc') arr.sort((a, b) => (b.priceUsd ?? -1) - (a.priceUsd ?? -1))
+    else if (sort === 'name') arr.sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'))
+    else arr.sort((a, b) => Number(b.featured) - Number(a.featured) || a.sortOrder - b.sortOrder)
+    return arr
+  }, [filtered, sort])
+
+  const pageCount = Math.max(1, Math.ceil(sorted.length / 10))
+  const pageItems = sorted.slice((page - 1) * 10, page * 10)
+
+  useEffect(() => {
+    setPage(1)
+  }, [shopCat, query, sort])
+
+  const featured = useMemo(
+    () =>
+      [...products]
+        .sort((a, b) => Number(b.featured) - Number(a.featured) || a.sortOrder - b.sortOrder)
+        .slice(0, 18),
+    [products],
+  )
+
+  const heroSlides = useMemo(() => {
+    const picked = HERO_SLUGS.map((s) => products.find((p) => p.slug === s)).filter(
+      (p): p is Product => Boolean(p),
+    )
+    return picked.length >= 2 ? picked : products.slice(0, 3)
+  }, [products])
+
+  useEffect(() => {
+    if (heroSlides.length < 2) return
+    const t = setTimeout(() => setSlide((s) => (s + 1) % heroSlides.length), 5000)
+    return () => clearTimeout(t)
+  }, [slide, heroSlides.length])
 
   const rate = calcRate ? Number(calcRate) : settings.exchangeRate
-  const calcResult =
-    calcUsd && rate ? Number(calcUsd) * rate : null
+  const calcResult = calcUsd && rate ? Number(calcUsd) * rate : null
 
-  const brandSubList = (brands: string[]) => (
-    <>
-      {brands.map((b) => (
-        <button
-          className={`side-sub ${brand === b ? 'active' : ''}`}
-          key={b}
-          onClick={() => selectBrand(b)}
-        >
-          {b}
+  const tickerText = announcements.map((a) => a.text).join('  •  ')
+
+  const categoryGrid = (compact = false) => (
+    <div className="section">
+      <div className="section-head">
+        <h2>تصفح الفئات</h2>
+        <span>{categories.length} فئات</span>
+      </div>
+      <div className={`cat-grid${compact ? ' compact' : ''}`}>
+        {categories.map((c) => (
+          <button
+            className={`cat-tile ${shopCat === c.key ? 'active' : ''}`}
+            key={c.key}
+            onClick={() => (mode === 'home' ? onOpenShop(c.key) : onShopCat(c.key))}
+          >
+            <span className="cat-icon">{CAT_ICONS[c.key] ?? '🛒'}</span>
+            <b>{c.name}</b>
+            <small>{counts.get(c.key) ?? 0} منتج</small>
+          </button>
+        ))}
+        <button className="cat-tile cat-all" onClick={() => (mode === 'home' ? onOpenShop('all') : onShopCat('all'))}>
+          <span className="cat-icon">▦</span>
+          <b>عرض جميع الفئات</b>
+          <small>{products.length} منتج</small>
         </button>
+      </div>
+    </div>
+  )
+
+  const productGrid = (items: Product[]) => (
+    <div className="grid">
+      {items.map((p) => (
+        <ProductCard currency={currency} key={p.slug} onOpen={onOpenProduct} product={p} settings={settings} />
       ))}
-    </>
+    </div>
   )
 
   return (
     <>
       {!live ? (
-        <div className="announce" style={{ background: '#451a03', color: '#fde68a' }}>
+        <div className="announce warn">
           ⚠️ وضع عدم الاتصال — تعذّر الوصول لقاعدة البيانات الحية، والأسعار المعروضة قد تكون قديمة.
         </div>
       ) : null}
-      {announcements.map((a) => (
-        <div className="announce" key={a.id}>
-          {a.text}
-        </div>
-      ))}
 
-      <div className="hero">
-        <img alt="الرواد شوب" className="cover" src="/brand/cover-v6.webp" />
-        <h1>
-          الرواد شوب <span>ALRWAD SHOP</span>
-        </h1>
-        <p>
-          تفعيل اشتراكات الذكاء الاصطناعي، شحن ألعاب وبطاقات رقمية، وسداد فواتير
-          ستارلينك. الدفع بالجنيه عبر بنكك، اطلب من داخل الموقع مباشرة.
-        </p>
-      </div>
-
-      <div className="layout">
-        <aside className={`sidebar ${drawerOpen ? 'open' : ''}`}>
-          <div className="sidebar-head">
-            <h3>التصنيفات</h3>
-            <button className="drawer-close" onClick={onCloseDrawer}>✕</button>
+      {mode === 'home' && !searching && tickerText ? (
+        <div className="ticker" aria-hidden="true">
+          <div className="ticker-track">
+            <span>🔥 {tickerText}</span>
+            <span>🔥 {tickerText}</span>
           </div>
-          <button className={`side-item ${cat === 'all' ? 'active' : ''}`} onClick={() => selectCat('all')}>
-            <span>كل المنتجات</span>
-            <span className="count">{products.length}</span>
-          </button>
-          {cat === 'all' ? brandSubList(activeBrands) : null}
-          {categories.map((c) => (
-            <div key={c.key}>
-              <button
-                className={`side-item ${cat === c.key ? 'active' : ''}`}
-                onClick={() => selectCat(c.key)}
-              >
-                <span>{c.name}</span>
-                <span className="count">{counts.get(c.key) ?? 0}</span>
-              </button>
-              {cat === c.key ? brandSubList(activeBrands) : null}
-            </div>
-          ))}
-        </aside>
-        {drawerOpen ? <div className="drawer-backdrop" onClick={onCloseDrawer} /> : null}
+        </div>
+      ) : null}
 
-        <div className="main">
+      {mode === 'home' && !searching && heroSlides.length > 0 ? (
+        <div className="section hero-wrap">
+          <div className="carousel">
+            {heroSlides.map((p, i) => (
+              <div className={`slide ${i === slide ? 'active' : ''}`} key={p.slug}>
+                <div className="slide-text">
+                  <span className="slide-eyebrow">
+                    {categories.find((c) => c.key === p.category)?.name ?? 'الرواد شوب'}
+                  </span>
+                  <h2>{p.nameAr}</h2>
+                  <p>{p.description}</p>
+                  <div className="slide-price">
+                    {priceMain(p.priceUsd, p.priceKind, currency, settings.exchangeRate)}
+                  </div>
+                  <button className="btn btn-primary" onClick={() => onOpenProduct(p.slug)}>
+                    تسوق الآن
+                  </button>
+                </div>
+                <div className="slide-img">
+                  <ProductImage product={p} />
+                </div>
+              </div>
+            ))}
+            {heroSlides.length > 1 ? (
+              <>
+                <button
+                  aria-label="السابق"
+                  className="slide-arrow prev"
+                  onClick={() => setSlide((slide - 1 + heroSlides.length) % heroSlides.length)}
+                >
+                  ‹
+                </button>
+                <button
+                  aria-label="التالي"
+                  className="slide-arrow next"
+                  onClick={() => setSlide((slide + 1) % heroSlides.length)}
+                >
+                  ›
+                </button>
+                <div className="slide-dots">
+                  {heroSlides.map((p, i) => (
+                    <button
+                      aria-label={`شريحة ${i + 1}`}
+                      className={`dot ${i === slide ? 'active' : ''}`}
+                      key={p.slug}
+                      onClick={() => setSlide(i)}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {searching ? (
+        <div className="section">
+          <div className="section-head">
+            <h2>نتائج البحث عن «{query.trim()}»</h2>
+            <span>{filtered.length} منتج</span>
+          </div>
+          {filtered.length === 0 ? (
+            <div className="empty">
+              لا توجد نتائج مطابقة لبحثك.
+              <br />
+              <button className="btn" onClick={() => onQueryChange('')} style={{ marginTop: 12 }}>
+                مسح البحث
+              </button>
+            </div>
+          ) : (
+            <>
+              {productGrid(pageItems)}
+              {pageCount > 1 ? (
+                <div className="pagination">
+                  <span>عرض 10 منتج</span>
+                  {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                    <button className={n === page ? 'active' : ''} key={n} onClick={() => setPage(n)}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : mode === 'home' ? (
+        <>
+          {categoryGrid()}
+
           <div className="section">
-            <input
-              className="search-box"
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث عن منتج… (مثال: فري فاير، ChatGPT)"
-              value={query}
-            />
+            <div className="section-head">
+              <h2>المنتجات المميزة</h2>
+              <span>{featured.length} منتج</span>
+            </div>
+            {featured.length === 0 ? (
+              <div className="empty">لا توجد منتجات بعد.</div>
+            ) : (
+              productGrid(featured)
+            )}
           </div>
 
           <div className="section">
             <div className="section-head">
-              <h2>
-                {cat === 'all' ? 'المنتجات' : categories.find((c) => c.key === cat)?.name ?? 'المنتجات'}
-                {brand ? ` — ${brand}` : ''}
-              </h2>
-              <span>{filtered.length} منتج</span>
+              <h2>لماذا تختار متجرنا؟</h2>
             </div>
-            {filtered.length === 0 ? (
-              <div className="empty">لا توجد نتائج مطابقة لبحثك.</div>
-            ) : (
-              grouped.map(([b, items]) => (
-                <div className="brand-group" key={b}>
-                  <h3 className="brand-head">{b}</h3>
-                  <div className="grid">
-                    {items.map((p) => (
-                      <ProductCard key={p.slug} onOpen={onOpenProduct} product={p} settings={settings} />
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
+            <div className="trust">
+              <div className="trust-item">
+                <span className="trust-icon">⚡</span>
+                <b>توصيل فوري</b>
+                <p>تفعيل وشحن سريع فور تأكيد طلبك والدفع.</p>
+              </div>
+              <div className="trust-item">
+                <span className="trust-icon">💰</span>
+                <b>أسعار تنافسية</b>
+                <p>أسعار واضحة بالدولار والجنيه دون رسوم خفية.</p>
+              </div>
+              <div className="trust-item">
+                <span className="trust-icon">🔒</span>
+                <b>دفع آمن</b>
+                <p>اطلب من داخل الموقع برقم طلب، وادفع عبر بنكك بأمان.</p>
+              </div>
+            </div>
+            <p className="muted" style={{ marginTop: 12 }}>
+              الرواد شوب متجرك الموثوق لتفعيل اشتراكات الذكاء الاصطناعي وشحن الألعاب
+              والبطاقات الرقمية وسداد فواتير ستارلينك في السودان — اطلب من داخل الموقع
+              مباشرة وتابع طلبك مع الدعم.
+            </p>
           </div>
 
           <div className="section">
             <div className="section-head">
               <h2>حاسبة الأسعار</h2>
             </div>
-            <div className="calc">
+            <div className="calc calc-compact">
               <div className="calc-row">
                 <input
                   inputMode="decimal"
@@ -233,24 +338,70 @@ export function Storefront({
             </div>
             <div className="steps">
               <div className="step"><b>1 — اختر المنتج</b><p>تصفح المنتجات واضغط على المنتج المطلوب لرؤية تفاصيله وسعره.</p></div>
-              <div className="step"><b>2 — أضف للسلة</b><p>حدد الكمية والفئة المطلوبة وأضف المنتج إلى السلة.</p></div>
+              <div className="step"><b>2 — أضف للسلة</b><p>حدد الفئة المطلوبة وأضف المنتج إلى السلة.</p></div>
               <div className="step"><b>3 — أكّد طلبك</b><p>أدخل اسمك ورقم واتساب في السلة ويتم تسجيل طلبك داخل الموقع.</p></div>
               <div className="step"><b>4 — ادفع ببنكك</b><p>نرسل لك التفاصيل والسعر بالجنيه، وتدفع عبر بنكك ويتم التفعيل.</p></div>
             </div>
           </div>
-        </div>
-      </div>
+        </>
+      ) : (
+        <>
+          {categoryGrid(true)}
 
-      <div className="footer">
-        <b>تابعنا / تواصل مع الدعم</b>
-        <div className="footer-links">
-          <a href={settings.facebookUrl} rel="noreferrer" target="_blank">صفحتنا على فيسبوك</a>
-          <a href={waLink(settings.whatsapp, 'مرحباً الرواد شوب، أحتاج مساعدة.')} rel="noreferrer" target="_blank">واتساب الدعم</a>
-          <a href={messengerLink(settings.messengerId)} rel="noreferrer" target="_blank">ماسنجر الدعم</a>
-          <a href="https://t.me/i249i" rel="noreferrer" target="_blank">تليجرام الدعم</a>
-        </div>
-        <div className="muted">الرواد شوب — ALRWAD SHOP</div>
-      </div>
+          <div className="section">
+            <div className="chips">
+              <button className={`chip ${shopCat === 'all' ? 'active' : ''}`} onClick={() => onShopCat('all')}>
+                الكل
+              </button>
+              {categories.map((c) => (
+                <button
+                  className={`chip ${shopCat === c.key ? 'active' : ''}`}
+                  key={c.key}
+                  onClick={() => onShopCat(c.key)}
+                >
+                  {c.name} ({counts.get(c.key) ?? 0})
+                </button>
+              ))}
+            </div>
+            <div className="shop-bar">
+              <div className="section-head" style={{ margin: 0 }}>
+                <h2>
+                  {shopCat === 'all'
+                    ? 'المنتجات'
+                    : categories.find((c) => c.key === shopCat)?.name ?? 'المنتجات'}
+                </h2>
+                <span>{filtered.length} منتج</span>
+              </div>
+              <select
+                aria-label="ترتيب المنتجات"
+                className="sort-select"
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                value={sort}
+              >
+                <option value="popular">الأكثر شعبية أولاً</option>
+                <option value="priceAsc">السعر من الأقل</option>
+                <option value="priceDesc">السعر من الأعلى</option>
+                <option value="name">الاسم</option>
+              </select>
+            </div>
+            {filtered.length === 0 ? (
+              <div className="empty">لا توجد منتجات في هذا التصنيف بعد.</div>
+            ) : (
+              <>
+                {productGrid(pageItems)}
+                <div className="pagination">
+                  <span>عرض 10 منتج</span>
+                  {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                    <button className={n === page ? 'active' : ''} key={n} onClick={() => setPage(n)}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </>
   )
 }
