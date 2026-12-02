@@ -93,6 +93,20 @@ export interface Merchant {
   createdAt: string
 }
 
+/** طريقة دفع لاستلام التحويلات: ownerId = null تعني طرق المتجر نفسه
+    (يضيفها المالك)، وإلا طريقة تاجر معيّن (يديرها التاجر من لوحته) */
+export interface PaymentMethod {
+  id: string
+  ownerId: string | null
+  name: string
+  accountNumber: string
+  accountName: string
+  instructions: string
+  visible: boolean
+  sortOrder: number
+  createdAt: string
+}
+
 export interface OrderItem {
   product_id: string
   name: string
@@ -120,6 +134,10 @@ export interface Order {
   userId?: string | null
   /** إيميل الحساب الذي أنشأ الطلب — يُعرض في لوحة الأدمن لتحديد صاحب الطلب */
   customerEmail?: string | null
+  /** طريقة الدفع التي اختارها الزبون من قائمة طرق الدفع (إن اختار) */
+  paymentMethodId?: string | null
+  /** رابط صورة إشعار التحويل في bucket order-receipts (إن أُرفق) */
+  receiptUrl?: string | null
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

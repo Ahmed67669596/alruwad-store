@@ -591,6 +591,48 @@ export const seedProducts: Product[] = [
     "visible": true,
     "waMessage": "مرحباً الرواد شوب، أريد طلب: حل مشكلة تسجيل دخول تليجرام. ما هو السعر بالجنيه اليوم؟",
     "featured": false
+  },
+  {
+    "catLabel": "تليجرام",
+    "brand": "تيليجرام",
+    "category": "telegram",
+    "description": "تفعيل اشتراك تيليجرام بريميوم: مزايا إضافية وحدود موسّعة وملصقات ومزايا حصرية.",
+    "id": "30",
+    "imageUrl": "https://api.giftipay.com/storage/gift-cards/categories/rz0zdiTtMeGc4hINSatwZR1hqe7GAKh3iFKTElCs.webp",
+    "markClass": "generic",
+    "markLetter": null,
+    "nameAr": "تفعيل تيليجرام بريميوم",
+    "nameEn": "Telegram Premium",
+    "priceKind": "exact",
+    "priceNote": "",
+    "priceTag": "السعر حسب الخدمة",
+    "priceUsd": null,
+    "slug": "telegram-premium",
+    "sortOrder": 440,
+    "visible": true,
+    "waMessage": "مرحباً الرواد شوب، أريد تفعيل تيليجرام بريميوم. ما هو السعر بالجنيه؟",
+    "featured": true
+  },
+  {
+    "catLabel": "تليجرام",
+    "brand": "تيليجرام",
+    "category": "telegram",
+    "description": "شحن نجوم تيليجرام لشراء الهدايا والمحتوى والخدمات داخل تيليجرام.",
+    "id": "31",
+    "imageUrl": "https://store.bigbears.top/assets/cache/general/image/202605111655214319722.png",
+    "markClass": "generic",
+    "markLetter": null,
+    "nameAr": "شحن نجوم تيليجرام",
+    "nameEn": "Telegram Stars",
+    "priceKind": "exact",
+    "priceNote": "",
+    "priceTag": "السعر حسب الخدمة",
+    "priceUsd": null,
+    "slug": "telegram-stars",
+    "sortOrder": 450,
+    "visible": true,
+    "waMessage": "مرحباً الرواد شوب، أريد شحن نجوم تيليجرام. التفاصيل: ",
+    "featured": true
   }
 ]
 
@@ -630,6 +672,12 @@ export const seedCategories: Category[] = [
     "key": "other",
     "name": "دفع إلكتروني",
     "sortOrder": 50
+  },
+  {
+    "blurb": "تفعيل تيليجرام بريميوم وشحن النجوم",
+    "key": "telegram",
+    "name": "تليجرام",
+    "sortOrder": 60
   }
 ]
 

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { formatSdg, formatUsd, waLink } from '../lib/format'
 import { priceMain, priceSub, type Currency } from '../lib/currency'
-import { submitOrder } from '../lib/store'
+import { loadPaymentMethods, submitOrder, uploadReceipt } from '../lib/store'
 import { supabase } from '../lib/supabase'
-import type { CartLine, OrderItem, Product, Settings } from '../lib/types'
+import type { CartLine, OrderItem, PaymentMethod, Product, Settings } from '../lib/types'
 import { OfferCountdown } from './OfferCountdown'
 
 export function CartPage({
@@ -54,6 +54,42 @@ export function CartPage({
   const [copied, setCopied] = useState(false)
   const [loginBusy, setLoginBusy] = useState(false)
   const [loginError, setLoginError] = useState('')
+
+  // طرق الدفع الظاهرة: طرق المتجر + طرق تجّار منتجات السلة فقط.
+  // إن كانت السلة من تاجر واحد تظهر طرقه مع طرق المتجر؛ وإن تعدد التجّار
+  // تظهر طرق كل تجّار السلة — والزبون يختار الطريقة التي حوّل عليها.
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
+  const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null)
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
+  const [receiptUploading, setReceiptUploading] = useState(false)
+  const [receiptAttached, setReceiptAttached] = useState(false)
+
+  useEffect(() => {
+    void loadPaymentMethods().then(setPaymentMethods)
+  }, [])
+
+  const cartOwnerIds = useMemo(
+    () =>
+      new Set(
+        lines
+          .map((l) => bySlug.get(l.slug)?.ownerId ?? null)
+          .filter((o): o is string => o !== null),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lines, products],
+  )
+  const applicableMethods = paymentMethods.filter(
+    (m) => m.ownerId === null || cartOwnerIds.has(m.ownerId),
+  )
+  const selectedMethod = applicableMethods.find((m) => m.id === selectedMethodId) ?? null
+
+  const onReceiptFile = (f: File | null) => {
+    setReceiptFile(f)
+    setReceiptAttached(false)
+    if (receiptPreview) URL.revokeObjectURL(receiptPreview)
+    setReceiptPreview(f ? URL.createObjectURL(f) : null)
+  }
 
   // كود الخصم: يُتحقق منه خادمياً (validate_discount_code) ويُخصم من الإجمالي
   const [discountInput, setDiscountInput] = useState('')
@@ -204,6 +240,20 @@ export function CartPage({
     if (!canConfirm || !user) return
     setPlacing(true)
     setPlaceError('')
+    // ارفع صورة الإشعار أولاً (إن أُرفقت) ثم أنشئ الطلب برابطها؛
+    // فشل الرفع لا يلغي الطلب — يُسجَّل بلا إشعار ويُرفق لاحقاً من التتبع.
+    let receiptUrl: string | null = null
+    if (receiptFile) {
+      setReceiptUploading(true)
+      const up = await uploadReceipt(receiptFile)
+      setReceiptUploading(false)
+      if (up.ok) {
+        receiptUrl = up.url
+        setReceiptAttached(true)
+      } else {
+        setPlaceError(`${up.error} — تم تسجيل طلبك بلا إشعار، ويمكنك إرفاقه لاحقاً من صفحة تتبع الطلب.`)
+      }
+    }
     const res = await submitOrder({
       customerName: custName.trim(),
       customerPhone: phoneDigits,
@@ -214,6 +264,8 @@ export function CartPage({
       customerEmail: user.email ?? null,
       discountCode,
       discountUsd,
+      paymentMethodId: selectedMethod?.id ?? null,
+      receiptUrl,
     })
     setPlacing(false)
     if (!res.ok) {
@@ -290,6 +342,7 @@ export function CartPage({
             {paidViaWallet
               ? 'تم خصم المبلغ من رصيد محفظتك — احتفظ برقم الطلب للمتابعة.'
               : 'احتفظ برقم الطلب — سنراسلك على واتساب للتأكيد والدفع.'}
+            {receiptAttached ? ' تم إرفاق صورة إشعار التحويل ✓ — سيراجعها الأدمن.' : ''}
           </p>
           <a className="btn btn-wa btn-block" href={waLink(settings.whatsapp, `مرحباً الرواد شوب، أحتاج مساعدة بخصوص طلبي #${placedId.slice(0, 8).toUpperCase()}.`)} rel="noreferrer" target="_blank">
             تواصل مع الدعم
@@ -482,6 +535,69 @@ export function CartPage({
                 <div className="field"><label>الاسم *</label><input onChange={(e) => setCustName(e.target.value)} placeholder="اسمك الكامل" value={custName} /></div>
                 <div className="field"><label>رقم الواتساب *</label><input dir="ltr" inputMode="tel" onChange={(e) => setCustPhone(e.target.value)} placeholder="مثال: 2499XXXXXXXX" value={custPhone} /></div>
               </div>
+
+              {/* طريقة الدفع + إشعار التحويل — اختياريان؛ بلا طرق ظاهرة يبقى الدفع عبر واتساب كما كان */}
+              <div style={{ marginTop: 16 }}>
+                <h3 style={{ marginBottom: 8 }}>💳 طريقة الدفع</h3>
+                {applicableMethods.length === 0 ? (
+                  <p className="muted">لا توجد طرق دفع مضافة بعد — أكّد طلبك وتواصل واتساب للدفع.</p>
+                ) : (
+                  <>
+                    <p className="muted">حوّل المبلغ إلى إحدى الطرق التالية ثم أرفق صورة الإشعار بالأسفل.</p>
+                    {applicableMethods.map((m) => (
+                      <label
+                        key={m.id}
+                        style={{
+                          display: 'block',
+                          border: selectedMethodId === m.id ? '2px solid #38bdf8' : '1px solid #1e293b',
+                          borderRadius: 12,
+                          padding: 12,
+                          marginBottom: 8,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          checked={selectedMethodId === m.id}
+                          onChange={() => setSelectedMethodId(m.id)}
+                          style={{ marginLeft: 8 }}
+                          type="radio"
+                        />
+                        <b>{m.name}</b>
+                        {m.ownerId ? <span className="muted"> — طريقة التاجر</span> : null}
+                        <div dir="ltr" style={{ textAlign: 'right', marginTop: 4 }}>
+                          <b>{m.accountNumber}</b>
+                          {m.accountName ? <span className="muted"> — {m.accountName}</span> : null}
+                        </div>
+                        {m.instructions ? <div className="muted" style={{ marginTop: 4 }}>{m.instructions}</div> : null}
+                      </label>
+                    ))}
+                    <div className="field" style={{ marginTop: 12 }}>
+                      <label>صورة إشعار التحويل (اختياري — JPG أو PNG أو WebP، حد أقصى 2 ميغابايت)</label>
+                      <label className="btn btn-sm" style={{ display: 'inline-flex', marginTop: 6 }}>
+                        {receiptUploading ? 'جارٍ الرفع…' : receiptFile ? 'تغيير الصورة' : 'إرفاق صورة الإشعار'}
+                        <input
+                          accept="image/jpeg,image/png,image/webp"
+                          hidden
+                          onChange={(e) => onReceiptFile(e.target.files?.[0] ?? null)}
+                          type="file"
+                        />
+                      </label>
+                      {receiptFile ? (
+                        <button className="btn btn-sm" onClick={() => onReceiptFile(null)} style={{ marginRight: 8 }}>
+                          إزالة
+                        </button>
+                      ) : null}
+                      {receiptPreview ? (
+                        <img alt="معاينة إشعار التحويل" src={receiptPreview} style={{ maxWidth: 220, marginTop: 8, borderRadius: 12, display: 'block' }} />
+                      ) : null}
+                      <p className="muted" style={{ marginTop: 6 }}>
+                        إن لم ترفق الإشعار الآن يمكنك إرفاقه لاحقاً من صفحة تتبع الطلب برقم الطلب ورقم الواتساب.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+
               <button className="btn btn-primary btn-block" disabled={!canConfirm} onClick={() => void confirmOrder()} style={{ marginTop: 12 }}>
                 {placing ? 'جارٍ تأكيد الطلب…' : 'تأكيد الطلب'}
               </button>

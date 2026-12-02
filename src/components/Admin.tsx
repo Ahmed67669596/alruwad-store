@@ -11,7 +11,7 @@ import {
   supabaseConfigured,
   type MerchantSession,
 } from '../lib/supabase'
-import { rowToOrder } from '../lib/store'
+import { mapPaymentMethodRow, rowToOrder } from '../lib/store'
 import { waLink } from '../lib/format'
 import { Invoice } from './Invoice'
 import { formatRemaining } from './OfferCountdown'
@@ -21,6 +21,7 @@ import type {
   Merchant,
   Order,
   OrderStatus,
+  PaymentMethod,
   Product,
   Settings,
 } from '../lib/types'
@@ -37,6 +38,7 @@ type OwnerTab =
   | 'settings'
   | 'orders'
   | 'merchants'
+  | 'payment-methods'
   | 'wallets'
   | 'topup-codes'
   | 'discounts'
@@ -45,7 +47,7 @@ type OwnerTab =
   | 'reports'
   | 'log'
   | 'code'
-type MerchantTab = 'my-products' | 'my-orders' | 'my-report'
+type MerchantTab = 'my-products' | 'my-orders' | 'my-report' | 'my-payments'
 
 /** أيقونات الأدمن — مرسومة بخط رفيع (outline) بأسلوب الشريط السفلي للمتجر،
     ترث لون العنصر (بنفسجي عند النشاط في هوية الأدمن، لا سماوي المتجر ولا أخضر الراية) */
@@ -205,6 +207,7 @@ const OWNER_TABS: [OwnerTab, string, ReactNode][] = [
   ['settings', 'الإعدادات', (<AdminSvg><IcoGear /></AdminSvg>)],
   ['orders', 'الطلبات', (<AdminSvg><IcoReceipt /></AdminSvg>)],
   ['merchants', 'التجار', (<AdminSvg><IcoStore /></AdminSvg>)],
+  ['payment-methods', 'طرق الدفع', (<AdminSvg><IcoCard /></AdminSvg>)],
   ['wallets', 'المحافظ', (<AdminSvg><IcoCard /></AdminSvg>)],
   ['topup-codes', 'أكواد الشحن', (<AdminSvg><IcoTicket /></AdminSvg>)],
   ['discounts', 'أكواد الخصم', (<AdminSvg><IcoTag /></AdminSvg>)],
@@ -445,8 +448,14 @@ export function Admin() {
 
   const [editProduct, setEditProduct] = useState<Partial<Product> | null>(null)
   const [editCat, setEditCat] = useState<{ key: string; name: string; blurb: string } | null>(null)
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
+  const [editMethod, setEditMethod] = useState<Partial<PaymentMethod> | null>(null)
   const [newCatName, setNewCatName] = useState('')
   const [newCatBlurb, setNewCatBlurb] = useState('')
+  /** نموذج إنشاء قسم جديد من واجهة التاجر (داخل نموذج المنتج) */
+  const [showMerchantCatForm, setShowMerchantCatForm] = useState(false)
+  const [newMerchantCatName, setNewMerchantCatName] = useState('')
+  const [newMerchantCatBlurb, setNewMerchantCatBlurb] = useState('')
   const [newAnnText, setNewAnnText] = useState('')
   const [uploading, setUploading] = useState(false)
 
@@ -510,7 +519,7 @@ export function Admin() {
     if (!client) return
     setLoading(true)
     try {
-      const [p, c, a, s, l, o, m, t, w, pf, tc, dc, rh, rv, ma] = await Promise.all([
+      const [p, c, a, s, l, o, m, t, w, pf, tc, dc, rh, rv, ma, pm] = await Promise.all([
         client.from('products').select('*').order('sort_order'),
         client.from('categories').select('*').order('sort_order'),
         client.from('announcements').select('*').order('sort_order'),
@@ -526,6 +535,7 @@ export function Admin() {
         client.from('exchange_rate_history').select('*').order('created_at', { ascending: false }).limit(50),
         client.from('product_reviews').select('*').order('created_at', { ascending: false }).limit(200),
         client.from('merchant_activity_log').select('*').order('created_at', { ascending: false }).limit(100),
+        client.from('payment_methods').select('*').order('sort_order'),
       ])
       // قائمة العملاء عبر دالة الأدمن (تقرأ البريد من auth.users خادمياً)
       const custRes = await callRpc('admin_list_customers', {}, client)
@@ -577,6 +587,7 @@ export function Admin() {
         )
       }
       if (o.data) setOrders((o.data as Record<string, unknown>[]).map(rowToOrder))
+      if (pm.data) setPaymentMethods((pm.data as Record<string, unknown>[]).map(mapPaymentMethodRow))
       if (m.data) {
         setMerchants(
           (m.data as Record<string, unknown>[]).map((r) => ({
@@ -714,11 +725,13 @@ export function Admin() {
     if (!client) return
     setLoading(true)
     try {
-      const [p, c, s] = await Promise.all([
+      const [p, c, s, pm] = await Promise.all([
         client.from('products').select('*').order('sort_order'),
         client.from('categories').select('*').order('sort_order'),
         // سعر الصرف مقروء للجميع عبر سياسة «الإعدادات الآمنة» (المفتاح غير حساس)
         client.from('settings').select('value').eq('key', 'exchange_rate').maybeSingle(),
+        // طرقه هو (ولو مخفية) + طرق المتجر الظاهرة — سياسات RLS تجمعهما
+        client.from('payment_methods').select('*').order('sort_order'),
       ])
       if (p.data) setProducts((p.data as Record<string, unknown>[]).map(mapProductRow))
       if (c.data) {
@@ -738,6 +751,7 @@ export function Admin() {
           setMerchantRateInput(String(rate))
         }
       }
+      if (pm.data) setPaymentMethods((pm.data as Record<string, unknown>[]).map(mapPaymentMethodRow))
       const { data, error } = await client.rpc('merchant_orders')
       if (!error && data) {
         const res = data as { ok?: boolean; orders?: Record<string, unknown>[]; error?: string }
@@ -1300,6 +1314,36 @@ export function Admin() {
     await loadAll()
   }
 
+  /** التاجر ينشئ تصنيفاً جديداً من نموذج المنتج (إدخال فقط — التعديل والحذف للمالك).
+      يعتمد على سياسة «merchant insert categories» من ترحيل 2026-12-02؛
+      القسم الجديد يظهر فوراً في المتجر (قراءة عامة) وفي تبويب أقسام الأدمن. */
+  const createMerchantCategory = async () => {
+    const client = roleClient()
+    if (!client) return
+    const name = newMerchantCatName.trim()
+    if (!name) return
+    const key = `cat-${Date.now().toString(36)}`
+    setBusy(true)
+    setError('')
+    try {
+      const { error: e } = await client
+        .from('categories')
+        .insert({ key, name, blurb: newMerchantCatBlurb.trim(), sort_order: categories.length * 10 })
+      if (e) throw new Error(e.message)
+      void logMerchantActivity('إضافة تصنيف', name)
+      setNewMerchantCatName('')
+      setNewMerchantCatBlurb('')
+      setShowMerchantCatForm(false)
+      await loadMerchant()
+      if (editProduct) setEditProduct({ ...editProduct, category: key })
+      setNotice('تم إنشاء التصنيف — صار مختاراً لمنتجك')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذّر إنشاء التصنيف')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const renameCategory = async () => {
     const client = adminClient()
     if (!client || !editCat) return
@@ -1330,6 +1374,80 @@ export function Admin() {
     }
     await logAction('حذف تصنيف', name)
     await loadAll()
+  }
+
+  const emptyMethod = (ownerId: string | null): Partial<PaymentMethod> => ({
+    ownerId,
+    name: '',
+    accountNumber: '',
+    accountName: '',
+    instructions: '',
+    visible: true,
+    sortOrder: 0,
+  })
+
+  /** حفظ طريقة دفع (جديدة أو تعديل): المالك يحدد owner_id (null = طرق
+      المتجر، أو معرّف تاجر)؛ التاجر يحفظ طرقه فقط — يُفرض owner_id = معرّفه. */
+  const savePaymentMethod = async (asMerchant: boolean) => {
+    const client = asMerchant ? merchantClient() : adminClient()
+    if (!client || !editMethod) return
+    const name = (editMethod.name ?? '').trim()
+    const accountNumber = (editMethod.accountNumber ?? '').trim()
+    if (!name || !accountNumber) {
+      setError('اسم الطريقة ورقم الحساب مطلوبان')
+      return
+    }
+    const ownerId = asMerchant ? merchant?.id ?? null : editMethod.ownerId ?? null
+    const row = {
+      owner_id: ownerId,
+      name,
+      account_number: accountNumber,
+      account_name: (editMethod.accountName ?? '').trim(),
+      instructions: (editMethod.instructions ?? '').trim(),
+      visible: editMethod.visible ?? true,
+      sort_order: editMethod.sortOrder ?? 0,
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { error: e } = editMethod.id
+        ? await client.from('payment_methods').update(row).eq('id', editMethod.id)
+        : await client.from('payment_methods').insert(row)
+      if (e) throw new Error(e.message)
+      if (asMerchant) void logMerchantActivity(editMethod.id ? 'تعديل طريقة دفع' : 'إضافة طريقة دفع', name)
+      else await logAction(editMethod.id ? 'تعديل طريقة دفع' : 'إضافة طريقة دفع', name)
+      setEditMethod(null)
+      setNotice('تم حفظ طريقة الدفع')
+      if (asMerchant) await loadMerchant()
+      else await loadAll()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر حفظ طريقة الدفع')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deletePaymentMethod = async (m: PaymentMethod, asMerchant: boolean) => {
+    const client = asMerchant ? merchantClient() : adminClient()
+    if (!client) return
+    if (!confirm(`حذف طريقة الدفع «${m.name}» (${m.accountNumber}) نهائياً؟`)) return
+    const { error: e } = await client.from('payment_methods').delete().eq('id', m.id)
+    if (e) {
+      setError(e.message)
+      return
+    }
+    if (asMerchant) void logMerchantActivity('حذف طريقة دفع', m.name)
+    else await logAction('حذف طريقة دفع', m.name)
+    if (asMerchant) await loadMerchant()
+    else await loadAll()
+  }
+
+  const toggleMethodVisible = async (m: PaymentMethod, asMerchant: boolean) => {
+    const client = asMerchant ? merchantClient() : adminClient()
+    if (!client) return
+    await client.from('payment_methods').update({ visible: !m.visible }).eq('id', m.id)
+    if (asMerchant) await loadMerchant()
+    else await loadAll()
   }
 
   const saveSettings = async () => {
@@ -1787,6 +1905,7 @@ export function Admin() {
             [
               ['my-products', 'منتجاتي'],
               ['my-orders', `طلباتي (${orders.length})`],
+              ['my-payments', 'طرق الدفع'],
               ['my-report', 'تقريري'],
             ] as [MerchantTab, string][]
           ).map(([t, label]) => (
@@ -1816,12 +1935,29 @@ export function Admin() {
                   <div className="field"><label>الـ slug *</label><input dir="ltr" onChange={(e) => setEditProduct({ ...editProduct, slug: e.target.value })} value={editProduct.slug ?? ''} /></div>
                   <div className="field">
                     <label>التصنيف</label>
-                    <select onChange={(e) => setEditProduct({ ...editProduct, category: e.target.value })} value={editProduct.category ?? ''}>
+                    <select
+                      onChange={(e) => {
+                        if (e.target.value === '__new__') setShowMerchantCatForm(true)
+                        else setEditProduct({ ...editProduct, category: e.target.value })
+                      }}
+                      value={editProduct.category ?? ''}
+                    >
                       {categories.map((c) => (
                         <option key={c.key} value={c.key}>{c.name}</option>
                       ))}
+                      <option value="__new__">+ قسم جديد…</option>
                     </select>
                   </div>
+                  {showMerchantCatForm ? (
+                    <div className="panel" style={{ gridColumn: '1 / -1' }}>
+                      <div className="field"><label>اسم القسم الجديد *</label><input onChange={(e) => setNewMerchantCatName(e.target.value)} value={newMerchantCatName} placeholder="مثال: تيليجرام" /></div>
+                      <div className="field"><label>وصف مختصر</label><input onChange={(e) => setNewMerchantCatBlurb(e.target.value)} value={newMerchantCatBlurb} placeholder="مثال: تفعيل بريميوم وشحن نجوم" /></div>
+                      <div style={{ display: 'flex', gap: 10 }}>
+                        <button className="btn btn-primary" disabled={busy || !newMerchantCatName.trim()} onClick={() => void createMerchantCategory()}>إنشاء القسم</button>
+                        <button className="btn" onClick={() => setShowMerchantCatForm(false)}>إلغاء</button>
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="field"><label>العلامة</label><input onChange={(e) => setEditProduct({ ...editProduct, brand: e.target.value })} placeholder="مثال: ChatGPT" value={editProduct.brand ?? ''} /></div>
                   <div className="field"><label>العلامة</label><input onChange={(e) => setEditProduct({ ...editProduct, brand: e.target.value })} placeholder="مثال: ChatGPT" value={editProduct.brand ?? ''} /></div>
                   <div className="field"><label>نوع السعر</label>
@@ -1908,6 +2044,58 @@ export function Admin() {
           </div>
         )}
 
+        {merchantTab === 'my-payments' && (
+          <div className="panel">
+            <h3>طرق الدفع الخاصة بي 💳</h3>
+            <p className="muted">
+              أرقام حساباتك لاستلام التحويلات — تظهر للزبون في إتمام الطلب فقط عند شرائه أحد منتجاتك، مع طرق المتجر. التحويلات تصل إلى حساباتك مباشرة.
+            </p>
+            <button className="btn btn-primary" onClick={() => setEditMethod(emptyMethod(merchant?.id ?? null))} style={{ marginBottom: 12 }}>
+              + إضافة طريقة دفع
+            </button>
+            {editMethod ? (
+              <div className="panel" style={{ marginBottom: 12 }}>
+                <h3>{editMethod.id ? 'تعديل طريقة دفع' : 'طريقة دفع جديدة'}</h3>
+                <div className="form-grid two">
+                  <div className="field"><label>اسم الطريقة *</label><input onChange={(e) => setEditMethod({ ...editMethod, name: e.target.value })} placeholder="مثال: بنكك" value={editMethod.name ?? ''} /></div>
+                  <div className="field"><label>رقم الحساب *</label><input dir="ltr" onChange={(e) => setEditMethod({ ...editMethod, accountNumber: e.target.value })} value={editMethod.accountNumber ?? ''} /></div>
+                  <div className="field"><label>اسم صاحب الحساب</label><input onChange={(e) => setEditMethod({ ...editMethod, accountName: e.target.value })} value={editMethod.accountName ?? ''} /></div>
+                  <div className="field"><label>ترتيب العرض</label><input inputMode="numeric" onChange={(e) => setEditMethod({ ...editMethod, sortOrder: Number(e.target.value) || 0 })} type="number" value={editMethod.sortOrder ?? 0} /></div>
+                </div>
+                <div className="field"><label>تعليمات للزبون (اختياري)</label><textarea onChange={(e) => setEditMethod({ ...editMethod, instructions: e.target.value })} placeholder="مثال: حوّل ثم أرفق صورة الإشعار" rows={2} value={editMethod.instructions ?? ''} /></div>
+                <label className="checkbox-row"><input checked={editMethod.visible ?? true} onChange={(e) => setEditMethod({ ...editMethod, visible: e.target.checked })} type="checkbox" /> ظاهرة للزبائن في إتمام الطلب</label>
+                <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                  <button className="btn btn-primary" disabled={busy} onClick={() => void savePaymentMethod(true)}>حفظ</button>
+                  <button className="btn" onClick={() => setEditMethod(null)}>إلغاء</button>
+                </div>
+              </div>
+            ) : null}
+            {paymentMethods.filter((m) => m.ownerId === merchant?.id).length === 0 ? (
+              <p className="muted">لا توجد طرق دفع خاصة بك بعد — أضف رقم حسابك الحقيقي ليحوّل عليه الزبائن.</p>
+            ) : null}
+            {paymentMethods
+              .filter((m) => m.ownerId === merchant?.id)
+              .map((m) => (
+                <div key={m.id} style={{ borderBottom: '1px solid #1e293b', padding: '10px 0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span>
+                      <b>{m.name}</b>
+                      <span dir="ltr"> — {m.accountNumber}</span>
+                      {m.accountName ? <span className="muted"> — {m.accountName}</span> : null}
+                      <span className="muted"> — {m.visible ? 'ظاهرة' : 'مخفية'}</span>
+                      {m.instructions ? <span className="muted"> — {m.instructions}</span> : null}
+                    </span>
+                    <span className="row-actions">
+                      <button className="btn btn-sm" onClick={() => setEditMethod({ ...m })}>تعديل</button>
+                      <button className="btn btn-sm" onClick={() => void toggleMethodVisible(m, true)}>{m.visible ? 'إخفاء' : 'إظهار'}</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => void deletePaymentMethod(m, true)}>حذف</button>
+                    </span>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+
         {merchantTab === 'my-report' && (
           <div>
             <div className="panel">
@@ -1958,7 +2146,7 @@ export function Admin() {
         )}
 
         {merchantTab === 'my-orders' && (
-          <OrdersTable exchangeRate={merchantRate} orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
+          <OrdersTable exchangeRate={merchantRate} orders={orders} paymentMethods={paymentMethods} onStatus={(id, s) => void setOrderStatus(id, s)} />
         )}
       </div>
     )
@@ -2419,7 +2607,7 @@ export function Admin() {
       )}
 
       {ownerTab === 'orders' && (
-        <OrdersTable exchangeRate={settings?.exchangeRate ?? null} orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
+        <OrdersTable exchangeRate={settings?.exchangeRate ?? null} orders={orders} paymentMethods={paymentMethods} onStatus={(id, s) => void setOrderStatus(id, s)} />
       )}
 
       {ownerTab === 'merchants' && (
@@ -2485,6 +2673,67 @@ export function Admin() {
               )
             })}
           </div>
+        </div>
+      )}
+
+      {ownerTab === 'payment-methods' && (
+        <div className="panel">
+          <h3>طرق الدفع 💳</h3>
+          <p className="muted">
+            طرق استلام التحويلات التي تظهر للزبون في إتمام الطلب — طرق المتجر (تظهر لكل الطلبات) وطرق كل تاجر (تظهر فقط في طلبات منتجاته). لا توجد طرق افتراضية: أضف أرقام الحسابات الحقيقية هنا.
+          </p>
+          <button className="btn btn-primary" onClick={() => setEditMethod(emptyMethod(null))} style={{ marginBottom: 12 }}>
+            + إضافة طريقة دفع
+          </button>
+          {editMethod ? (
+            <div className="panel" style={{ marginBottom: 12 }}>
+              <h3>{editMethod.id ? 'تعديل طريقة دفع' : 'طريقة دفع جديدة'}</h3>
+              <div className="form-grid two">
+                <div className="field"><label>اسم الطريقة *</label><input onChange={(e) => setEditMethod({ ...editMethod, name: e.target.value })} placeholder="مثال: بنكك" value={editMethod.name ?? ''} /></div>
+                <div className="field"><label>رقم الحساب *</label><input dir="ltr" onChange={(e) => setEditMethod({ ...editMethod, accountNumber: e.target.value })} value={editMethod.accountNumber ?? ''} /></div>
+                <div className="field"><label>اسم صاحب الحساب</label><input onChange={(e) => setEditMethod({ ...editMethod, accountName: e.target.value })} value={editMethod.accountName ?? ''} /></div>
+                <div className="field">
+                  <label>صاحب الطريقة</label>
+                  <select
+                    onChange={(e) => setEditMethod({ ...editMethod, ownerId: e.target.value === 'store' ? null : e.target.value })}
+                    value={editMethod.ownerId ?? 'store'}
+                  >
+                    <option value="store">طرق المتجر (تظهر لكل الطلبات)</option>
+                    {merchants.map((m) => (
+                      <option key={m.id} value={m.id}>التاجر: {m.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field"><label>ترتيب العرض</label><input inputMode="numeric" onChange={(e) => setEditMethod({ ...editMethod, sortOrder: Number(e.target.value) || 0 })} type="number" value={editMethod.sortOrder ?? 0} /></div>
+              </div>
+              <div className="field"><label>تعليمات للزبون (اختياري)</label><textarea onChange={(e) => setEditMethod({ ...editMethod, instructions: e.target.value })} placeholder="مثال: حوّل ثم أرفق صورة الإشعار" rows={2} value={editMethod.instructions ?? ''} /></div>
+              <label className="checkbox-row"><input checked={editMethod.visible ?? true} onChange={(e) => setEditMethod({ ...editMethod, visible: e.target.checked })} type="checkbox" /> ظاهرة للزبائن في إتمام الطلب</label>
+              <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                <button className="btn btn-primary" disabled={busy} onClick={() => void savePaymentMethod(false)}>حفظ</button>
+                <button className="btn" onClick={() => setEditMethod(null)}>إلغاء</button>
+              </div>
+            </div>
+          ) : null}
+          {paymentMethods.length === 0 ? <p className="muted">لا توجد طرق دفع بعد — أضف أول طريقة برقم حساب حقيقي.</p> : null}
+          {paymentMethods.map((m) => (
+            <div key={m.id} style={{ borderBottom: '1px solid #1e293b', padding: '10px 0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span>
+                  <b>{m.name}</b>
+                  <span dir="ltr"> — {m.accountNumber}</span>
+                  {m.accountName ? <span className="muted"> — {m.accountName}</span> : null}
+                  <span className="muted"> — {m.ownerId ? `التاجر: ${merchants.find((x) => x.id === m.ownerId)?.name ?? m.ownerId.slice(0, 8)}` : 'طرق المتجر'}</span>
+                  <span className="muted"> — {m.visible ? 'ظاهرة' : 'مخفية'}</span>
+                  {m.instructions ? <span className="muted"> — {m.instructions}</span> : null}
+                </span>
+                <span className="row-actions">
+                  <button className="btn btn-sm" onClick={() => setEditMethod({ ...m })}>تعديل</button>
+                  <button className="btn btn-sm" onClick={() => void toggleMethodVisible(m, false)}>{m.visible ? 'إخفاء' : 'إظهار'}</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => void deletePaymentMethod(m, false)}>حذف</button>
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -3071,11 +3320,14 @@ function OrdersTable({
   orders,
   onStatus,
   exchangeRate,
+  paymentMethods,
 }: {
   orders: Order[]
   onStatus: (id: string, status: OrderStatus) => void
   /** سعر الصرف الحالي (للفاتورة) — قد يكون null قبل تحميل الإعدادات */
   exchangeRate: number | null
+  /** طرق الدفع (لعرض اسم الطريقة المختارة) — للتاجر: طرقه + طرق المتجر */
+  paymentMethods: PaymentMethod[]
 }) {
   const statuses: OrderStatus[] = ['new', 'preparing', 'delivering', 'done', 'cancelled']
   const [query, setQuery] = useState('')
@@ -3133,6 +3385,36 @@ function OrdersTable({
               </div>
             ))}
           </div>
+          {(() => {
+            const method = o.paymentMethodId
+              ? paymentMethods.find((m) => m.id === o.paymentMethodId) ?? null
+              : null
+            if (!method && !o.receiptUrl) return null
+            return (
+              <div style={{ fontSize: 13, marginTop: 8 }}>
+                {method ? (
+                  <div>
+                    💳 طريقة الدفع: <b>{method.name}</b>
+                    <span dir="ltr"> — {method.accountNumber}</span>
+                    {method.accountName ? <span className="muted"> — {method.accountName}</span> : null}
+                  </div>
+                ) : null}
+                {o.receiptUrl ? (
+                  <div style={{ marginTop: 6 }}>
+                    🧾 إشعار التحويل —{' '}
+                    <a href={o.receiptUrl} rel="noreferrer" target="_blank">
+                      عرض الصورة كاملة
+                    </a>
+                    <img
+                      alt="صورة إشعار التحويل"
+                      src={o.receiptUrl}
+                      style={{ maxWidth: 220, borderRadius: 12, display: 'block', marginTop: 6 }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )
+          })()}
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span>
               <b>الإجمالي: ${o.totalUsd}</b>

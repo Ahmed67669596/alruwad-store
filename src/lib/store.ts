@@ -1,6 +1,6 @@
 import { seedAnnouncements, seedCategories, seedProducts, seedSettings } from './seedData'
 import { supabase, supabaseConfigured } from './supabase'
-import type { Announcement, Category, Order, OrderItem, OrderStatus, Product, Settings } from './types'
+import type { Announcement, Category, Order, OrderItem, OrderStatus, PaymentMethod, Product, Settings } from './types'
 
 export function rowToOrder(r: Record<string, unknown>): Order {
   const itemsRaw = (r.items as OrderItem[] | null) ?? []
@@ -18,6 +18,8 @@ export function rowToOrder(r: Record<string, unknown>): Order {
     discountUsd: Number(r.discount_usd ?? 0),
     userId: (r.user_id as string | null) ?? null,
     customerEmail: (r.customer_email as string | null) ?? null,
+    paymentMethodId: (r.payment_method_id as string | null) ?? null,
+    receiptUrl: (r.receipt_url as string | null) ?? null,
   }
 }
 
@@ -40,9 +42,14 @@ export async function submitOrder(input: {
   /** كود الخصم المطبق (إن وجد) وقيمته بالدولار — يُحفظ مع الطلب */
   discountCode?: string | null
   discountUsd?: number
+  /** طريقة الدفع المختارة من قائمة طرق الدفع (اختياري) */
+  paymentMethodId?: string | null
+  /** رابط صورة إشعار التحويل بعد رفعها إلى bucket order-receipts (اختياري) */
+  receiptUrl?: string | null
 }): Promise<{ ok: true; id: string; discountSaved: boolean } | { ok: false; error: string }> {
   if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
   if (!input.userId) return { ok: false, error: 'سجّل الدخول أولاً لإتمام الطلب' }
+  const db = supabase
   // يولّد العميل معرّف الطلب بنفسه ويُدرجه دون طلب الصف راجعاً:
   // دور المجهول لا يملك سياسة SELECT على الطلبات (وهي خاصة بالمالك/التاجر)،
   // وطلب الإرجاع (.select) بعد الإدخال كان يرفضه RLS رغم نجاح الإدخال نفسه.
@@ -63,18 +70,45 @@ export async function submitOrder(input: {
     status: 'new',
   }
   try {
-    // أولاً بعمودي الخصم؛ وإن لم يكونا موجودين بعد (الترحيل لم يُطبَّق حياً)،
-    // أعد المحاولة بدونهما — الإدخال الفاشل لا يُنشئ صفاً، فلا ازدواج.
+    // أولاً بعمودي الخصم وعمودي الدفع؛ وإن لم تكن الأعمدة موجودة بعد
+    // (الترحيل لم يُطبَّق حياً)، أعد المحاولة بدونها — الإدخال الفاشل
+    // لا يُنشئ صفاً، فلا ازدواج.
+    const hasPayment = Boolean(input.paymentMethodId) || Boolean(input.receiptUrl)
+    const paymentRow = {
+      ...baseRow,
+      payment_method_id: input.paymentMethodId ?? null,
+      receipt_url: input.receiptUrl ?? null,
+    }
     let discountSaved = false
+    const tryInsert = async (row: Record<string, unknown>, withDiscount: boolean) => {
+      const { error } = await db.from('orders').insert(row)
+      if (!error) {
+        discountSaved = withDiscount
+        return true
+      }
+      return false
+    }
+    if (hasDiscount && hasPayment) {
+      if (
+        await tryInsert(
+          { ...paymentRow, discount_code: input.discountCode ?? null, discount_usd: input.discountUsd ?? 0 },
+          true,
+        )
+      )
+        return { ok: true, id, discountSaved }
+    }
+    if (hasPayment) {
+      if (await tryInsert(paymentRow, false)) return { ok: true, id, discountSaved }
+    }
     if (hasDiscount) {
-      const { error } = await supabase.from('orders').insert({
+      const { error } = await db.from('orders').insert({
         ...baseRow,
         discount_code: input.discountCode ?? null,
         discount_usd: input.discountUsd ?? 0,
       })
       if (!error) return { ok: true, id, discountSaved: true }
     }
-    const { error } = await supabase.from('orders').insert(baseRow)
+    const { error } = await db.from('orders').insert(baseRow)
     if (error) return { ok: false, error: 'تعذّر حفظ الطلب — تحقق من الاتصال وحاول مرة أخرى' }
     return { ok: true, id, discountSaved }
   } catch {
@@ -88,6 +122,88 @@ export interface StoreData {
   announcements: Announcement[]
   settings: Settings
   live: boolean
+}
+
+/* ---------- طرق الدفع وإشعارات التحويل ---------- */
+
+export function mapPaymentMethodRow(r: Record<string, unknown>): PaymentMethod {
+  return {
+    id: String(r.id),
+    ownerId: (r.owner_id as string | null) ?? null,
+    name: String(r.name ?? ''),
+    accountNumber: String(r.account_number ?? ''),
+    accountName: String(r.account_name ?? ''),
+    instructions: String(r.instructions ?? ''),
+    visible: Boolean(r.visible),
+    sortOrder: Number(r.sort_order ?? 0),
+    createdAt: String(r.created_at),
+  }
+}
+
+/** طرق الدفع الظاهرة للجميع — صامت عند غياب الجدول (قبل تطبيق الترحيل) */
+export async function loadPaymentMethods(): Promise<PaymentMethod[]> {
+  if (!supabaseConfigured || !supabase) return []
+  try {
+    const { data, error } = await supabase
+      .from('payment_methods')
+      .select('*')
+      .eq('visible', true)
+      .order('sort_order')
+    if (error || !data) return []
+    return (data as Record<string, unknown>[]).map(mapPaymentMethodRow)
+  } catch {
+    return []
+  }
+}
+
+const RECEIPT_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const RECEIPT_MAX_BYTES = 2 * 1024 * 1024
+
+/** رفع صورة إشعار تحويل إلى bucket order-receipts باسم UUID عشوائي
+    (سياسة الرفع تفرض نمط الاسم؛ يعمل للضيوف أيضاً من تتبع الطلب). */
+export async function uploadReceipt(
+  file: File,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  if (!RECEIPT_ALLOWED_TYPES.includes(file.type)) {
+    return { ok: false, error: 'صيغة الصورة غير مدعومة — استخدم JPG أو PNG أو WebP فقط' }
+  }
+  if (file.size > RECEIPT_MAX_BYTES) {
+    return { ok: false, error: 'حجم الصورة كبير — الحد الأقصى 2 ميغابايت' }
+  }
+  try {
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+    const path = `${crypto.randomUUID()}.${ext}`
+    const { error } = await supabase.storage.from('order-receipts').upload(path, file, {
+      cacheControl: '3600',
+      contentType: file.type,
+      upsert: false,
+    })
+    if (error) return { ok: false, error: 'تعذّر رفع صورة الإشعار — حاول مرة أخرى' }
+    const { data } = supabase.storage.from('order-receipts').getPublicUrl(path)
+    return { ok: true, url: data.publicUrl }
+  } catch {
+    return { ok: false, error: 'تعذّر رفع صورة الإشعار — حاول مرة أخرى' }
+  }
+}
+
+/** ربط إشعار مرفوع بطلب موجود (تتبع الطلب): يتحقق الخادم من رقم
+    الطلب + هاتف الواتساب قبل الحفظ — لا UPDATE مباشر للزبائن. */
+export async function attachReceipt(
+  orderNumber: string,
+  phone: string,
+  receiptUrl: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  const { data, error } = await supabase.rpc('attach_order_receipt', {
+    p_number: orderNumber,
+    p_phone: phone,
+    p_receipt_url: receiptUrl,
+  })
+  if (error) return { ok: false, error: 'تعذّر إرفاق الإشعار — حاول مرة أخرى' }
+  const res = data as { ok?: boolean; error?: string } | null
+  if (!res?.ok) return { ok: false, error: res?.error ?? 'تعذّر إرفاق الإشعار' }
+  return { ok: true }
 }
 
 function rowToProduct(r: Record<string, unknown>): Product {

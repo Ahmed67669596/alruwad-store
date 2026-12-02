@@ -5,16 +5,14 @@ import type { Product, Settings } from '../lib/types'
 import { OfferCountdown } from './OfferCountdown'
 import { ProductCard, ProductImage } from './ProductCard'
 
-const CAT_ICONS: Record<string, string> = {
-  ai: '🤖',
-  starlink: '📡',
-  games: '🎮',
-  cards: '💳',
-  crypto: '🪙',
-  other: '🌐',
-}
-
 const HERO_SLUGS = ['chatgpt-plus', 'starlink-residential', 'freefire-direct']
+
+/** صورة بلاطة الفئة: صورة أبرز منتج فيها، وشعار المتجر احتياطياً إن فشلت الصورة أو لم توجد */
+function CategoryTileImage({ src }: { src: string | undefined }) {
+  const [failed, setFailed] = useState(false)
+  const url = src && !failed ? src : '/brand/logo-v6.webp'
+  return <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+}
 
 type SortKey = 'popular' | 'priceAsc' | 'priceDesc' | 'name'
 
@@ -66,6 +64,18 @@ export function Storefront({
     for (const p of products) m.set(p.category, (m.get(p.category) ?? 0) + 1)
     return m
   }, [products])
+
+  /** صورة كل فئة = صورة أبرز منتج فيها (المميز أولاً ثم الأقل ترتيباً) من بيانات المنتجات المحمّلة */
+  const categoryImages = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const c of categories) {
+      const rep = products
+        .filter((p) => p.category === c.key && p.imageUrl)
+        .sort((a, b) => Number(b.featured) - Number(a.featured) || a.sortOrder - b.sortOrder)[0]
+      if (rep?.imageUrl) m.set(c.key, rep.imageUrl)
+    }
+    return m
+  }, [products, categories])
 
   const filtered = useMemo(() => {
     const q = query.trim()
@@ -137,7 +147,9 @@ export function Storefront({
             key={c.key}
             onClick={() => (mode === 'home' ? onOpenShop(c.key) : onShopCat(c.key))}
           >
-            <span className="cat-icon">{CAT_ICONS[c.key] ?? '🛒'}</span>
+            <span className="cat-icon cat-img">
+              <CategoryTileImage src={categoryImages.get(c.key)} />
+            </span>
             <b>{c.name}</b>
             <small>{counts.get(c.key) ?? 0} منتج</small>
           </button>

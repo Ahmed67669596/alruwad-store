@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { formatSdg, formatUsd } from '../lib/format'
+import { loadPaymentMethods } from '../lib/store'
 import { supabase } from '../lib/supabase'
-import type { Settings } from '../lib/types'
+import type { PaymentMethod, Settings } from '../lib/types'
 
 type TopupStatus = 'pending' | 'approved' | 'rejected'
 
@@ -49,6 +50,20 @@ export function WalletPage({
   const [redeemMsg, setRedeemMsg] = useState('')
   const [error, setError] = useState('')
 
+  // طرق دفع المتجر (owner = null) — إن وُجدت تُستخدم في الشحن بدل القائمة
+  // الثابتة بنكك/أخرى، مع عرض رقم الحساب؛ وإن لم توجد يبقى السلوك القديم.
+  const [storeMethods, setStoreMethods] = useState<PaymentMethod[]>([])
+
+  useEffect(() => {
+    void loadPaymentMethods().then((ms) => {
+      const store = ms.filter((m) => m.ownerId === null)
+      setStoreMethods(store)
+      if (store.length > 0) setMethod(store[0].id)
+    })
+  }, [])
+
+  const selectedStoreMethod = storeMethods.find((m) => m.id === method) ?? null
+
   const load = async () => {
     if (!user || !supabase) return
     const [w, t] = await Promise.all([
@@ -91,9 +106,11 @@ export function WalletPage({
     setBusy(true)
     setNotice('')
     setError('')
+    // يُحفظ اسم الطريقة نصاً كما كان (بنكك/أخرى/اسم الطريقة الجديدة)
+    const methodName = selectedStoreMethod ? selectedStoreMethod.name : method
     const { data, error } = await supabase.rpc('request_topup', {
       p_amount: amt,
-      p_method: method,
+      p_method: methodName,
       p_reference: reference.trim(),
     })
     setBusy(false)
@@ -162,7 +179,17 @@ export function WalletPage({
           <div className="panel">
             <h3>اشحن محفظتك</h3>
             <p className="muted">
-              حوّل المبلغ عبر بنكك ثم أدخل المبلغ والرقم المرجعي — يراجع الأدمن طلبك ويضيف الرصيد عند التأكد من التحويل.
+              {selectedStoreMethod ? (
+                <>
+                  حوّل المبلغ عبر <b>{selectedStoreMethod.name}</b> —{' '}
+                  <b dir="ltr">{selectedStoreMethod.accountNumber}</b>
+                  {selectedStoreMethod.accountName ? ` (${selectedStoreMethod.accountName})` : ''}
+                  {selectedStoreMethod.instructions ? ` — ${selectedStoreMethod.instructions}` : ''} — ثم أدخل
+                  المبلغ والرقم المرجعي، يراجع الأدمن طلبك ويضيف الرصيد عند التأكد من التحويل.
+                </>
+              ) : (
+                'حوّل المبلغ عبر بنكك ثم أدخل المبلغ والرقم المرجعي — يراجع الأدمن طلبك ويضيف الرصيد عند التأكد من التحويل.'
+              )}
             </p>
             <div className="form-grid two">
               <div className="field">
@@ -177,10 +204,18 @@ export function WalletPage({
               </div>
               <div className="field">
                 <label>طريقة الدفع</label>
-                <select onChange={(e) => setMethod(e.target.value)} value={method}>
-                  <option value="bankak">بنكك</option>
-                  <option value="other">أخرى</option>
-                </select>
+                {storeMethods.length > 0 ? (
+                  <select onChange={(e) => setMethod(e.target.value)} value={method}>
+                    {storeMethods.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <select onChange={(e) => setMethod(e.target.value)} value={method}>
+                    <option value="bankak">بنكك</option>
+                    <option value="other">أخرى</option>
+                  </select>
+                )}
               </div>
             </div>
             <div className="field">
