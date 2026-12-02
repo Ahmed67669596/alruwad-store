@@ -11,6 +11,9 @@ import {
   type MerchantSession,
 } from '../lib/supabase'
 import { rowToOrder } from '../lib/store'
+import { waLink } from '../lib/format'
+import { Invoice } from './Invoice'
+import { formatRemaining } from './OfferCountdown'
 import type {
   AdminLogEntry,
   Category,
@@ -37,10 +40,11 @@ type OwnerTab =
   | 'topup-codes'
   | 'discounts'
   | 'customers'
+  | 'reviews'
   | 'reports'
   | 'log'
   | 'code'
-type MerchantTab = 'my-products' | 'my-orders'
+type MerchantTab = 'my-products' | 'my-orders' | 'my-report'
 
 /** تبويبات المالك: المفتاح، التسمية، الأيقونة — تُستخدم في القائمة الجانبية وشريط الهاتف */
 const OWNER_TABS: [OwnerTab, string, string][] = [
@@ -55,6 +59,7 @@ const OWNER_TABS: [OwnerTab, string, string][] = [
   ['topup-codes', 'أكواد الشحن', '🎟️'],
   ['discounts', 'أكواد الخصم', '🏷️'],
   ['customers', 'العملاء', '👥'],
+  ['reviews', 'التقييمات', '⭐'],
   ['reports', 'التقارير', '📈'],
   ['log', 'سجل النشاط', '📜'],
   ['code', 'تغيير الرمز', '🔑'],
@@ -91,6 +96,26 @@ interface RateHistoryEntry {
   oldRate: number | null
   newRate: number | null
   changedBy: string
+  createdAt: string
+}
+
+/** تقييم منتج وارد من الزبائن — يظهر في المتجر فقط بعد الاعتماد */
+interface ReviewRow {
+  id: string
+  productId: string
+  userId: string
+  rating: number
+  comment: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+}
+
+/** سطر من سجل نشاط التجار (حفظ منتج / تغيير سعر …) */
+interface MerchantActivityRow {
+  id: string
+  merchantId: string
+  action: string
+  details: string
   createdAt: string
 }
 
@@ -250,6 +275,12 @@ export function Admin() {
   const [customers, setCustomers] = useState<CustomerRow[]>([])
   const [customersError, setCustomersError] = useState('')
   const [customerQuery, setCustomerQuery] = useState('')
+  // --- الميزات الجديدة: تقييمات، سجل نشاط التجار، تقرير التاجر ---
+  const [reviews, setReviews] = useState<ReviewRow[]>([])
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending')
+  const [merchantActivity, setMerchantActivity] = useState<MerchantActivityRow[]>([])
+  /** خريطة userId ← (الاسم، الهاتف) من profiles — لعرض أسماء أصحاب التقييمات */
+  const [profileMap, setProfileMap] = useState<Map<string, { name: string; phone: string }>>(new Map())
   const [reportPeriod, setReportPeriod] = useState<'today' | '7d' | '30d' | 'all'>('7d')
   const [chartDays, setChartDays] = useState<7 | 30>(7)
   // جرّس الطلبات الجديدة: آخر وقت شوهدت فيه الطلبات (يُحفظ محلياً)
@@ -329,7 +360,7 @@ export function Admin() {
     if (!client) return
     setLoading(true)
     try {
-      const [p, c, a, s, l, o, m, t, w, pf, tc, dc, rh] = await Promise.all([
+      const [p, c, a, s, l, o, m, t, w, pf, tc, dc, rh, rv, ma] = await Promise.all([
         client.from('products').select('*').order('sort_order'),
         client.from('categories').select('*').order('sort_order'),
         client.from('announcements').select('*').order('sort_order'),
@@ -343,6 +374,8 @@ export function Admin() {
         client.from('topup_codes').select('*').order('created_at', { ascending: false }).limit(200),
         client.from('discount_codes').select('*').order('created_at', { ascending: false }).limit(200),
         client.from('exchange_rate_history').select('*').order('created_at', { ascending: false }).limit(50),
+        client.from('product_reviews').select('*').order('created_at', { ascending: false }).limit(200),
+        client.from('merchant_activity_log').select('*').order('created_at', { ascending: false }).limit(100),
       ])
       // قائمة العملاء عبر دالة الأدمن (تقرأ البريد من auth.users خادمياً)
       const custRes = await callRpc('admin_list_customers', {}, client)
@@ -376,11 +409,15 @@ export function Admin() {
       if (s.data) {
         const map = new Map((s.data as { key: string; value: string }[]).map((r) => [r.key, r.value]))
         const rate = map.get('exchange_rate')
+        const earnRaw = Number(map.get('loyalty_earn_per_usd') ?? '')
+        const redeemRaw = Number(map.get('loyalty_redeem_rate') ?? '')
         setSettings({
           exchangeRate: rate ? Number(rate) : null,
           whatsapp: map.get('whatsapp') ?? '',
           messengerId: map.get('messenger_id') ?? '',
           facebookUrl: map.get('facebook_url') ?? '',
+          loyaltyEarnPerUsd: Number.isFinite(earnRaw) && earnRaw > 0 ? earnRaw : 1,
+          loyaltyRedeemRate: Number.isFinite(redeemRaw) && redeemRaw >= 1 ? Math.floor(redeemRaw) : 100,
         })
       }
       if (l.data) {
@@ -416,6 +453,7 @@ export function Admin() {
           })
         }
       }
+      setProfileMap(profileMap)
       const profileName = (userId: string) => profileMap.get(userId)?.name || userId.slice(0, 8)
       const profilePhone = (userId: string) => profileMap.get(userId)?.phone ?? ''
       if (t.data) {
@@ -496,6 +534,30 @@ export function Admin() {
           })),
         )
       }
+      if (rv.data) {
+        setReviews(
+          (rv.data as Record<string, unknown>[]).map((r) => ({
+            id: String(r.id),
+            productId: String(r.product_id),
+            userId: String(r.user_id),
+            rating: Number(r.rating ?? 0),
+            comment: String(r.comment ?? ''),
+            status: (String(r.status ?? 'pending') as ReviewRow['status']) ?? 'pending',
+            createdAt: String(r.created_at),
+          })),
+        )
+      }
+      if (ma.data) {
+        setMerchantActivity(
+          (ma.data as Record<string, unknown>[]).map((r) => ({
+            id: String(r.id),
+            merchantId: String(r.merchant_id),
+            action: String(r.action ?? ''),
+            details: String(r.details ?? ''),
+            createdAt: String(r.created_at),
+          })),
+        )
+      }
     } finally {
       setLoading(false)
     }
@@ -564,6 +626,7 @@ export function Admin() {
       setMerchantRate(nr)
       setMerchantRateInput(String(nr))
       setNotice(`تم تحديث سعر الصرف إلى ${nr.toLocaleString('en-US')} جنيه للدولار — وسُجِّل التغيير باسمك في سجل الأسعار عند المالك`)
+      void logMerchantActivity('تغيير سعر الصرف', `إلى ${nr.toLocaleString('en-US')} جنيه للدولار`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذّر حفظ سعر الصرف')
     } finally {
@@ -617,6 +680,17 @@ export function Admin() {
     const client = adminClient()
     if (!client) return
     await client.from('admin_log').insert({ action, detail })
+  }, [])
+
+  /** تسجيل نشاط التاجر خادمياً عبر RPC (صامت عند الفشل — لا يكسر الإجراء الأصلي) */
+  const logMerchantActivity = useCallback(async (action: string, details: string) => {
+    const client = merchantClient()
+    if (!client) return
+    try {
+      await client.rpc('log_merchant_activity', { p_action: action, p_details: details })
+    } catch {
+      /* تجاهل — السجل ثانوي */
+    }
   }, [])
 
   const handleLogin = async () => {
@@ -765,6 +839,69 @@ export function Admin() {
     }
     return [...map.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10)
   }, [reportOrders, products, merchantName])
+
+  /** ملخص كل تاجر (لتبويب التجار عند المالك): إيراده وعدد طلباته — من بنود طلباته غير الملغاة */
+  const merchantStats = useMemo(() => {
+    const prodById = new Map(products.map((p) => [p.id, p]))
+    const map = new Map<string, { revenue: number; orders: number }>()
+    for (const o of orders) {
+      if (o.status === 'cancelled') continue
+      const seen = new Set<string>()
+      for (const it of o.items) {
+        const ownerId = prodById.get(it.product_id)?.ownerId ?? null
+        if (!ownerId) continue
+        const e = map.get(ownerId) ?? { revenue: 0, orders: 0 }
+        e.revenue += (it.price_usd ?? 0) * it.qty
+        if (!seen.has(ownerId)) {
+          e.orders += 1
+          seen.add(ownerId)
+        }
+        map.set(ownerId, e)
+      }
+    }
+    return map
+  }, [orders, products])
+
+  /** تقرير التاجر الحالي («تقريري»): إيراده من بنوده + عدد طلباته + أكثر منتجاته مبيعاً */
+  const myReport = useMemo(() => {
+    const myIds = new Set(myProducts.map((p) => p.id))
+    let revenue = 0
+    const orderIds = new Set<string>()
+    const byProduct = new Map<string, { name: string; qty: number; revenue: number }>()
+    for (const o of orders) {
+      if (o.status === 'cancelled') continue
+      let mine = false
+      for (const it of o.items) {
+        if (!myIds.has(it.product_id)) continue
+        mine = true
+        revenue += (it.price_usd ?? 0) * it.qty
+        const e = byProduct.get(it.product_id) ?? { name: it.name, qty: 0, revenue: 0 }
+        e.qty += it.qty
+        e.revenue += (it.price_usd ?? 0) * it.qty
+        byProduct.set(it.product_id, e)
+      }
+      if (mine) orderIds.add(o.id)
+    }
+    return {
+      revenue,
+      ordersCount: orderIds.size,
+      top: [...byProduct.values()].sort((a, b) => b.qty - a.qty).slice(0, 10),
+    }
+  }, [orders, myProducts])
+
+  /** اعتماد/رفض تقييم — يظهر المعتمد فقط في صفحة المنتج بالمتجر */
+  const reviewDecision = async (id: string, status: 'approved' | 'rejected') => {
+    const client = adminClient()
+    if (!client) return
+    const { error: e } = await client.from('product_reviews').update({ status }).eq('id', id)
+    if (e) {
+      setError(e.message)
+      return
+    }
+    await logAction(status === 'approved' ? 'اعتماد تقييم' : 'رفض تقييم', id.slice(0, 8))
+    setNotice(status === 'approved' ? 'تم اعتماد التقييم — سيظهر الآن في المتجر' : 'تم رفض التقييم')
+    await loadAll()
+  }
 
   /** رسم بياني بسيط: إيراد وعدد طلبات كل يوم لآخر N يوم */
   const chartData = useMemo(() => {
@@ -917,8 +1054,10 @@ export function Admin() {
       }
       if (editProduct.id) {
         if (role === 'owner') await logAction('تعديل منتج', row.name_ar)
+        else void logMerchantActivity('تعديل منتج', row.name_ar)
       } else {
         if (role === 'owner') await logAction('إضافة منتج', row.name_ar)
+        else void logMerchantActivity('إضافة منتج', row.name_ar)
       }
       setEditProduct(null)
       setNotice(brandDeferred ? 'تم حفظ المنتج — حقل العلامة سيُحفظ بعد تطبيق ترحيل قاعدة البيانات' : 'تم حفظ المنتج')
@@ -937,6 +1076,7 @@ export function Admin() {
     if (!confirm(`حذف المنتج «${p.nameAr}» نهائياً؟`)) return
     await client.from('products').delete().eq('id', p.id)
     if (role === 'owner') await logAction('حذف منتج', p.nameAr)
+    else void logMerchantActivity('حذف منتج', p.nameAr)
     if (role === 'owner') await loadAll()
     else await loadMerchant()
   }
@@ -946,6 +1086,7 @@ export function Admin() {
     if (!client) return
     await client.from('products').update({ visible: !p.visible }).eq('id', p.id)
     if (role === 'owner') await logAction(p.visible ? 'إخفاء منتج' : 'إظهار منتج', p.nameAr)
+    else void logMerchantActivity(p.visible ? 'إخفاء منتج' : 'إظهار منتج', p.nameAr)
     if (role === 'owner') await loadAll()
     else await loadMerchant()
   }
@@ -955,6 +1096,7 @@ export function Admin() {
     if (!client) return
     await client.from('products').update({ featured: !p.featured }).eq('id', p.id)
     if (role === 'owner') await logAction(p.featured ? 'إلغاء تمييز منتج' : 'تمييز منتج', p.nameAr)
+    else void logMerchantActivity(p.featured ? 'إلغاء تمييز منتج' : 'تمييز منتج', p.nameAr)
     if (role === 'owner') await loadAll()
     else await loadMerchant()
   }
@@ -1054,6 +1196,8 @@ export function Admin() {
         { key: 'whatsapp', value: settings.whatsapp },
         { key: 'messenger_id', value: settings.messengerId },
         { key: 'facebook_url', value: settings.facebookUrl },
+        { key: 'loyalty_earn_per_usd', value: settings.loyaltyEarnPerUsd != null ? String(settings.loyaltyEarnPerUsd) : '1' },
+        { key: 'loyalty_redeem_rate', value: settings.loyaltyRedeemRate != null ? String(settings.loyaltyRedeemRate) : '100' },
       ]
       for (const r of rows) {
         const { error: e } = await client
@@ -1499,6 +1643,7 @@ export function Admin() {
             [
               ['my-products', 'منتجاتي'],
               ['my-orders', `طلباتي (${orders.length})`],
+              ['my-report', 'تقريري'],
             ] as [MerchantTab, string][]
           ).map(([t, label]) => (
             <button className={`admin-tab ${merchantTab === t ? 'active' : ''}`} key={t} onClick={() => setMerchantTab(t)}>
@@ -1619,8 +1764,57 @@ export function Admin() {
           </div>
         )}
 
+        {merchantTab === 'my-report' && (
+          <div>
+            <div className="panel">
+              <h3>تقريري 📈</h3>
+              <p className="muted">إيرادك وطلباتك من بنود طلباتك غير الملغاة فقط.</p>
+              <div className="stats-grid">
+                <div className="stat">
+                  <span className="muted">إيرادي</span>
+                  <b>${myReport.revenue.toFixed(2)}</b>
+                  {merchantRate ? <span className="muted">≈ {Math.round(myReport.revenue * merchantRate).toLocaleString('en-US')} جنيه</span> : null}
+                </div>
+                <div className="stat">
+                  <span className="muted">عدد طلباتي</span>
+                  <b>{myReport.ordersCount}</b>
+                </div>
+                <div className="stat">
+                  <span className="muted">منتجاتي</span>
+                  <b>{myProducts.length}</b>
+                </div>
+              </div>
+            </div>
+            <div className="panel" style={{ marginTop: 12 }}>
+              <h3>أكثر منتجاتي مبيعاً</h3>
+              {myReport.top.length === 0 ? (
+                <p className="muted">لا توجد مبيعات بعد — مبيعاتك من طلبات غير ملغاة تظهر هنا.</p>
+              ) : (
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>المنتج</th>
+                      <th>الكمية</th>
+                      <th>الإيراد</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {myReport.top.map((t) => (
+                      <tr key={t.name}>
+                        <td>{t.name}</td>
+                        <td>{t.qty}</td>
+                        <td>${t.revenue.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
         {merchantTab === 'my-orders' && (
-          <OrdersTable orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
+          <OrdersTable exchangeRate={merchantRate} orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
         )}
       </div>
     )
@@ -2042,9 +2236,11 @@ export function Admin() {
               <div className="field"><label>رقم الواتساب (بالصيغة الدولية بدون +)</label><input dir="ltr" onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })} value={settings.whatsapp} /></div>
               <div className="field"><label>معرف ماسنجر (Page ID)</label><input dir="ltr" onChange={(e) => setSettings({ ...settings, messengerId: e.target.value })} value={settings.messengerId} /></div>
               <div className="field"><label>رابط صفحة فيسبوك</label><input dir="ltr" onChange={(e) => setSettings({ ...settings, facebookUrl: e.target.value })} value={settings.facebookUrl} /></div>
+              <div className="field"><label>نقاط الولاء — كم نقطة يكسب الزبون لكل $1 من طلب مؤكد (افتراضي 1)</label><input inputMode="decimal" onChange={(e) => setSettings({ ...settings, loyaltyEarnPerUsd: Number(e.target.value) || 1 })} type="number" value={settings.loyaltyEarnPerUsd ?? 1} /></div>
+              <div className="field"><label>نقاط الولاء — كم نقطة مقابل $1 عند الاستبدال في المحفظة (افتراضي 100)</label><input inputMode="numeric" onChange={(e) => setSettings({ ...settings, loyaltyRedeemRate: Number(e.target.value) || 100 })} type="number" value={settings.loyaltyRedeemRate ?? 100} /></div>
             </div>
             <button className="btn btn-primary" disabled={busy} onClick={() => void saveSettings()} style={{ marginTop: 12 }}>حفظ الإعدادات</button>
-            <p className="muted" style={{ marginTop: 10 }}>سعر الصرف الحالي: {settings.exchangeRate?.toLocaleString('en-US') ?? 'غير مضبوط'} جنيه للدولار — يُستخدم في الحاسبة وأسعار المنتجات بالجنيه.</p>
+            <p className="muted" style={{ marginTop: 10 }}>سعر الصرف الحالي: {settings.exchangeRate?.toLocaleString('en-US') ?? 'غير مضبوط'} جنيه للدولار — يُستخدم في الحاسبة وأسعار المنتجات بالجنيه. نقاط الولاء: يكسب الزبون {settings.loyaltyEarnPerUsd ?? 1} نقطة لكل $1، ويستبدل {settings.loyaltyRedeemRate ?? 100} نقطة بـ $1 رصيد محفظة.</p>
           </div>
           <div className="panel" style={{ marginTop: 12 }}>
             <h3>سجل تغييرات سعر الصرف</h3>
@@ -2075,7 +2271,7 @@ export function Admin() {
       )}
 
       {ownerTab === 'orders' && (
-        <OrdersTable orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
+        <OrdersTable exchangeRate={settings?.exchangeRate ?? null} orders={orders} onStatus={(id, s) => void setOrderStatus(id, s)} />
       )}
 
       {ownerTab === 'merchants' && (
@@ -2109,6 +2305,14 @@ export function Admin() {
                       <b>{m.name}</b>
                       {m.phone ? <span className="muted" dir="ltr"> — {m.phone}</span> : null}
                       <span className="muted"> — {owned} منتج — {m.active ? 'نشط' : 'موقوف'}</span>
+                      {(() => {
+                        const st = merchantStats.get(m.id)
+                        return st ? (
+                          <span className="muted"> — إيراده: ${st.revenue.toFixed(2)} — {st.orders} طلب</span>
+                        ) : (
+                          <span className="muted"> — بلا مبيعات بعد</span>
+                        )
+                      })()}
                     </span>
                     <span className="row-actions">
                       <button className="btn btn-sm" onClick={() => setMerchantCodeEdit({ id: m.id, code: '' })}>تغيير الرمز</button>
@@ -2393,6 +2597,7 @@ export function Admin() {
                     <th>الخصم</th>
                     <th>حد أدنى</th>
                     <th>الانتهاء</th>
+                    <th>المتبقي</th>
                     <th>الاستخدام</th>
                     <th>الحالة</th>
                     <th>إجراءات</th>
@@ -2405,6 +2610,7 @@ export function Admin() {
                       <td>{d.type === 'percent' ? `${d.value}%` : `$${d.value}`}</td>
                       <td>{d.minOrderUsd != null ? `$${d.minOrderUsd}` : '—'}</td>
                       <td>{d.expiresAt ? new Date(d.expiresAt).toLocaleString('ar') : 'بلا انتهاء'}</td>
+                      <td>{d.expiresAt ? formatRemaining(new Date(d.expiresAt).getTime() - Date.now()) : '—'}</td>
                       <td>
                         {d.usesCount}
                         {d.maxUses != null ? ` / ${d.maxUses}` : ''}
@@ -2490,6 +2696,67 @@ export function Admin() {
               </div>
             )
           })()}
+        </div>
+      )}
+
+      {ownerTab === 'reviews' && (
+        <div className="panel">
+          <h3>تقييمات المنتجات ⭐</h3>
+          <p className="muted">تظهر في المتجر فقط التقييمات المعتمدة — اعتمد أو ارفض كل تقييم وارد. التقييمات تبدأ فارغة؛ لا توجد تقييمات وهمية.</p>
+          <div className="admin-tabs" style={{ marginBottom: 12 }}>
+            {(
+              [
+                ['pending', `قيد المراجعة (${reviews.filter((r) => r.status === 'pending').length})`],
+                ['approved', `معتمدة (${reviews.filter((r) => r.status === 'approved').length})`],
+                ['rejected', `مرفوضة (${reviews.filter((r) => r.status === 'rejected').length})`],
+                ['all', `الكل (${reviews.length})`],
+              ] as const
+            ).map(([f, label]) => (
+              <button
+                className={`admin-tab ${reviewFilter === f ? 'active' : ''}`}
+                key={f}
+                onClick={() => setReviewFilter(f)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {reviews.filter((r) => reviewFilter === 'all' || r.status === reviewFilter).length === 0 ? (
+            <p className="muted">لا توجد تقييمات هنا.</p>
+          ) : null}
+          {reviews
+            .filter((r) => reviewFilter === 'all' || r.status === reviewFilter)
+            .map((r) => {
+              const product = products.find((p) => p.id === r.productId)
+              const who = profileMap.get(r.userId)
+              const whoLabel = who?.name || who?.phone || r.userId.slice(0, 8)
+              return (
+                <div key={r.id} style={{ borderBottom: '1px solid #1e293b', padding: '10px 0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <span>
+                      <b>{product?.nameAr ?? 'منتج محذوف'}</b> — {'★'.repeat(r.rating)}
+                      {'☆'.repeat(5 - r.rating)} — {whoLabel}
+                    </span>
+                    <span className="muted">{new Date(r.createdAt).toLocaleString('ar')}</span>
+                  </div>
+                  {r.comment ? <p style={{ margin: '6px 0', fontSize: 14 }}>{r.comment}</p> : null}
+                  {r.status === 'pending' ? (
+                    <div className="row-actions" style={{ marginTop: 6 }}>
+                      <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void reviewDecision(r.id, 'approved')}>
+                        ✅ اعتماد
+                      </button>
+                      <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => void reviewDecision(r.id, 'rejected')}>
+                        ❌ رفض
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      {r.status === 'approved' ? 'معتمد — يظهر في المتجر' : 'مرفوض'}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
         </div>
       )}
 
@@ -2608,15 +2875,31 @@ export function Admin() {
       )}
 
       {ownerTab === 'log' && (
-        <div className="panel">
-          <h3>سجل النشاط</h3>
-          {log.length === 0 ? <p className="muted">لا توجد إجراءات مسجلة بعد.</p> : null}
-          {log.map((e) => (
-            <div key={e.id} style={{ borderBottom: '1px solid #1e293b', padding: '8px 0', fontSize: 13 }}>
-              <b>{e.action}</b> — {e.detail ?? ''}
-              <div className="muted">{new Date(e.createdAt).toLocaleString('ar')}</div>
-            </div>
-          ))}
+        <div>
+          <div className="panel">
+            <h3>سجل النشاط</h3>
+            {log.length === 0 ? <p className="muted">لا توجد إجراءات مسجلة بعد.</p> : null}
+            {log.map((e) => (
+              <div key={e.id} style={{ borderBottom: '1px solid #1e293b', padding: '8px 0', fontSize: 13 }}>
+                <b>{e.action}</b> — {e.detail ?? ''}
+                <div className="muted">{new Date(e.createdAt).toLocaleString('ar')}</div>
+              </div>
+            ))}
+          </div>
+          <div className="panel" style={{ marginTop: 12 }}>
+            <h3>سجل نشاط التجار</h3>
+            <p className="muted">حفظ منتج / تغيير سعر صرف / حذف منتج … من لوحات التجار (تُسجَّل خادمياً عبر log_merchant_activity).</p>
+            {merchantActivity.length === 0 ? <p className="muted">لا يوجد نشاط مسجل من التجار بعد.</p> : null}
+            {merchantActivity.map((e) => {
+              const name = merchants.find((m) => m.id === e.merchantId)?.name ?? e.merchantId.slice(0, 8)
+              return (
+                <div key={e.id} style={{ borderBottom: '1px solid #1e293b', padding: '8px 0', fontSize: 13 }}>
+                  <b>{name}</b> — {e.action} — {e.details}
+                  <div className="muted">{new Date(e.createdAt).toLocaleString('ar')}</div>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -2639,18 +2922,23 @@ export function Admin() {
 function OrdersTable({
   orders,
   onStatus,
+  exchangeRate,
 }: {
   orders: Order[]
   onStatus: (id: string, status: OrderStatus) => void
+  /** سعر الصرف الحالي (للفاتورة) — قد يكون null قبل تحميل الإعدادات */
+  exchangeRate: number | null
 }) {
   const statuses: OrderStatus[] = ['new', 'preparing', 'delivering', 'done', 'cancelled']
   const [query, setQuery] = useState('')
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null)
   const filtered = orders.filter((o) => {
     const q = query.trim().replace(/#/g, '').toUpperCase()
     if (!q) return true
     return o.id.slice(0, 8).toUpperCase().includes(q)
   })
   return (
+    <>
     <div className="panel">
       <h3>الطلبات</h3>
       {orders.length === 0 ? (
@@ -2706,9 +2994,33 @@ function OrdersTable({
                 ))}
               </select>
             </label>
+            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button className="btn btn-sm" onClick={() => setInvoiceOrder(o)}>
+                🧾 فاتورة
+              </button>
+              {o.customerPhone ? (
+                <a
+                  className="btn btn-sm"
+                  href={waLink(
+                    o.customerPhone,
+                    `السلام عليكم، هذا متجر الرواد شوب بخصوص طلبك رقم #${o.id.slice(0, 8).toUpperCase()}. الحالة الجديدة: ${ORDER_STATUS_LABELS[o.status] ?? o.status}. شكراً لثقتك.`,
+                  )}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  📱 إرسال واتساب
+                </a>
+              ) : (
+                <span className="muted" style={{ fontSize: 12 }}>لا يوجد رقم واتساب للزبون</span>
+              )}
+            </span>
           </div>
         </div>
       ))}
     </div>
+      {invoiceOrder ? (
+        <Invoice exchangeRate={exchangeRate} onClose={() => setInvoiceOrder(null)} order={invoiceOrder} />
+      ) : null}
+    </>
   )
 }

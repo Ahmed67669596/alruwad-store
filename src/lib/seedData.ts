@@ -646,5 +646,7 @@ export const seedSettings: Settings = {
   "exchangeRate": 12500,
   "facebookUrl": "https://www.facebook.com/profile.php?id=61597226154506",
   "messengerId": "61597226154506",
-  "whatsapp": "249967669595"
+  "whatsapp": "249967669595",
+  "loyaltyEarnPerUsd": 1,
+  "loyaltyRedeemRate": 100
 }

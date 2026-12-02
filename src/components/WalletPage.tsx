@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { formatSdg, formatUsd } from '../lib/format'
+import { loadLoyaltyBalance, redeemLoyaltyPoints } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import type { Settings } from '../lib/types'
 
@@ -48,6 +49,13 @@ export function WalletPage({
   const [notice, setNotice] = useState('')
   const [redeemMsg, setRedeemMsg] = useState('')
   const [error, setError] = useState('')
+  const [points, setPoints] = useState<number | null>(null)
+  const [redeemPoints, setRedeemPoints] = useState('')
+  const [redeemBusy, setRedeemBusy] = useState(false)
+  const [redeemPointsMsg, setRedeemPointsMsg] = useState('')
+
+  const redeemRate = settings.loyaltyRedeemRate ?? 100
+  const earnRate = settings.loyaltyEarnPerUsd ?? 1
 
   const load = async () => {
     if (!user || !supabase) return
@@ -74,6 +82,7 @@ export function WalletPage({
         })),
       )
     }
+    void loadLoyaltyBalance().then((p) => setPoints(p))
   }
 
   useEffect(() => {
@@ -131,6 +140,29 @@ export function WalletPage({
       `تم شحن رصيدك بـ ${formatUsd(Number(res.amount_usd ?? 0))} — رصيدك الجديد ${formatUsd(Number(res.balance ?? 0))}.`,
     )
     setCode('')
+    void load()
+  }
+
+  /** استبدال نقاط الولاء برصيد محفظة (بمضاعفات سعر الاستبدال) */
+  const redeemPointsNow = async (pts: number) => {
+    if (!user) return
+    if (!pts || pts <= 0 || pts % redeemRate !== 0) {
+      setError(`النقاط تُستبدل بمضاعفات ${redeemRate} نقطة (${redeemRate} نقطة = $1).`)
+      return
+    }
+    setRedeemBusy(true)
+    setRedeemPointsMsg('')
+    setError('')
+    const res = await redeemLoyaltyPoints(pts)
+    setRedeemBusy(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setRedeemPointsMsg(
+      `تم استبدال ${pts.toLocaleString('en-US')} نقطة بـ ${formatUsd(res.usd)} — رصيدك الجديد ${formatUsd(res.wallet)}، ونقاطك المتبقية ${res.balance.toLocaleString('en-US')}.`,
+    )
+    setRedeemPoints('')
     void load()
   }
 
@@ -194,6 +226,53 @@ export function WalletPage({
             <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void requestTopup()} style={{ marginTop: 12 }}>
               {busy ? 'جارٍ الإرسال…' : 'إرسال طلب الشحن'}
             </button>
+          </div>
+
+          <div className="panel">
+            <h3>⭐ نقاط الولاء</h3>
+            <p className="muted">
+              تكسب {earnRate} نقطة لكل $1 من طلباتك المؤكدة، وتستبدل {redeemRate} نقطة بـ $1 رصيد محفظة.
+            </p>
+            <div className="wallet-balance" style={{ marginBottom: 12 }}>
+              <span className="muted">نقاطك الحالية</span>
+              <b>{points != null ? `${points.toLocaleString('en-US')} نقطة` : '—'}</b>
+              {points != null && points >= redeemRate ? (
+                <span className="muted">≈ {formatUsd(Math.floor(points / redeemRate))} رصيد محفظة</span>
+              ) : null}
+            </div>
+            {redeemPointsMsg ? <div className="success">{redeemPointsMsg}</div> : null}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              {[1, 5, 10].map((usd) => {
+                const pts = usd * redeemRate
+                return (
+                  <button
+                    className="btn btn-sm"
+                    disabled={redeemBusy || points == null || points < pts}
+                    key={usd}
+                    onClick={() => void redeemPointsNow(pts)}
+                  >
+                    استبدل {pts.toLocaleString('en-US')} نقطة بـ ${usd}
+                  </button>
+                )
+              })}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                inputMode="numeric"
+                onChange={(e) => setRedeemPoints(e.target.value)}
+                placeholder={`عدد النقاط (مضاعفات ${redeemRate})`}
+                style={{ flex: 1, minWidth: 160 }}
+                type="number"
+                value={redeemPoints}
+              />
+              <button
+                className="btn btn-primary"
+                disabled={redeemBusy || !redeemPoints}
+                onClick={() => void redeemPointsNow(Number(redeemPoints) || 0)}
+              >
+                {redeemBusy ? 'جارٍ الاستبدال…' : 'استبدل النقاط'}
+              </button>
+            </div>
           </div>
 
           <div className="panel">

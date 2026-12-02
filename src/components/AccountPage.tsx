@@ -1,23 +1,38 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { formatSdg, formatUsd } from '../lib/format'
-import { rowToOrder } from '../lib/store'
+import { loadLoyaltyBalance, rowToOrder } from '../lib/store'
 import { supabase } from '../lib/supabase'
-import { ORDER_STATUS_LABELS, type Order } from '../lib/types'
+import { ORDER_STATUS_LABELS, type Order, type Product, type Settings } from '../lib/types'
+import type { Currency } from '../lib/currency'
+import { Invoice } from './Invoice'
+import { ProductCard } from './ProductCard'
 
-/** صفحة «حسابي»: الملف الشخصي (الاسم ورقم الواتساب) + طلباتي + رابط المحفظة. */
+/** صفحة «حسابي»: الملف الشخصي (الاسم ورقم الواتساب) + نقاط الولاء + المفضلة + طلباتي + رابط المحفظة. */
 export function AccountPage({
   user,
+  settings,
+  currency,
+  products,
+  wishlist,
   onBack,
   onGoLogin,
   onGoWallet,
   onGoTrack,
+  onOpenProduct,
+  onToggleWishlist,
 }: {
   user: User | null
+  settings: Settings
+  currency: Currency
+  products: Product[]
+  wishlist: string[]
   onBack: () => void
   onGoLogin: () => void
   onGoWallet: () => void
   onGoTrack: (num: string) => void
+  onOpenProduct: (slug: string) => void
+  onToggleWishlist: (slug: string) => void
 }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -26,6 +41,22 @@ export function AccountPage({
   const [error, setError] = useState('')
   const [orders, setOrders] = useState<Order[]>([])
   const [paidMap, setPaidMap] = useState<Record<string, boolean>>({})
+  const [points, setPoints] = useState<number | null>(null)
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null)
+
+  const wishlistedProducts = products.filter((p) => wishlist.includes(p.id))
+  const redeemRate = settings.loyaltyRedeemRate ?? 100
+
+  useEffect(() => {
+    if (!user || !supabase) return
+    let alive = true
+    void loadLoyaltyBalance().then((pts) => {
+      if (alive) setPoints(pts)
+    })
+    return () => {
+      alive = false
+    }
+  }, [user])
 
   useEffect(() => {
     if (!user || !supabase) return
@@ -106,9 +137,44 @@ export function AccountPage({
             <button className="btn btn-primary" disabled={saving} onClick={() => void saveProfile()} style={{ marginTop: 12 }}>
               {saving ? 'جارٍ الحفظ…' : 'حفظ البيانات'}
             </button>
+            <div className="wallet-balance" style={{ marginTop: 12 }}>
+              <span className="muted">⭐ نقاط الولاء</span>
+              <b>{points != null ? `${points.toLocaleString('en-US')} نقطة` : '—'}</b>
+              {points != null && points > 0 ? (
+                <span className="muted">
+                  ≈ {formatUsd(Math.floor(points / redeemRate))} رصيد محفظة — تُستبدل من صفحة المحفظة
+                  ({redeemRate} نقطة = $1)
+                </span>
+              ) : (
+                <span className="muted">
+                  اكسب {settings.loyaltyEarnPerUsd ?? 1} نقطة لكل $1 من طلباتك المؤكدة
+                </span>
+              )}
+            </div>
             <div style={{ marginTop: 10 }}>
               <button className="btn btn-block" onClick={onGoWallet}>💳 محفظتي</button>
             </div>
+          </div>
+
+          <div className="panel">
+            <h3>❤️ المفضلة ({wishlistedProducts.length})</h3>
+            {wishlistedProducts.length === 0 ? (
+              <p className="muted">لا توجد منتجات في مفضلتك بعد — اضغط قلب 🤍 على أي منتج لحفظه هنا.</p>
+            ) : (
+              <div className="grid">
+                {wishlistedProducts.map((p) => (
+                  <ProductCard
+                    currency={currency}
+                    key={p.slug}
+                    onOpen={onOpenProduct}
+                    onToggleWishlist={onToggleWishlist}
+                    product={p}
+                    settings={settings}
+                    wishlisted
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="panel">
@@ -124,6 +190,7 @@ export function AccountPage({
                     <th>المجموع</th>
                     <th>الحالة</th>
                     <th>تتبع</th>
+                    <th>فاتورة</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -142,6 +209,11 @@ export function AccountPage({
                           تتبع
                         </button>
                       </td>
+                      <td>
+                        <button className="btn btn-sm" onClick={() => setInvoiceOrder(o)}>
+                          🧾 فاتورة
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -150,6 +222,9 @@ export function AccountPage({
           </div>
         </>
       )}
+      {invoiceOrder ? (
+        <Invoice exchangeRate={settings.exchangeRate} onClose={() => setInvoiceOrder(null)} order={invoiceOrder} />
+      ) : null}
     </div>
   )
 }

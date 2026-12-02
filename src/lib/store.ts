@@ -120,11 +120,15 @@ function rowToCategory(r: Record<string, unknown>): Category {
 function settingsFromRows(rows: { key: string; value: string }[]): Settings {
   const map = new Map(rows.map((r) => [r.key, r.value]))
   const rate = map.get('exchange_rate')
+  const earnRaw = Number(map.get('loyalty_earn_per_usd') ?? '')
+  const redeemRaw = Number(map.get('loyalty_redeem_rate') ?? '')
   return {
     exchangeRate: rate ? Number(rate) : null,
     whatsapp: map.get('whatsapp') ?? '',
     messengerId: map.get('messenger_id') ?? '',
     facebookUrl: map.get('facebook_url') ?? '',
+    loyaltyEarnPerUsd: Number.isFinite(earnRaw) && earnRaw > 0 ? earnRaw : 1,
+    loyaltyRedeemRate: Number.isFinite(redeemRaw) && redeemRaw >= 1 ? Math.floor(redeemRaw) : 100,
   }
 }
 
@@ -178,5 +182,180 @@ export async function loadStoreData(): Promise<StoreData> {
           })),
     settings: sRes.error || !sRes.data ? seedSettings : settingsFromRows((sRes.data ?? []) as { key: string; value: string }[]),
     live: true,
+  }
+}
+
+/* ---------- التقييمات والمفضلة والولاء والعروض والمنتجات المرتبطة ---------- */
+
+import type { ActiveOffer, RelatedProduct, Review } from './types'
+
+function mapReviewRow(r: Record<string, unknown>): Review {
+  return {
+    id: String(r.id),
+    productId: String(r.product_id),
+    userId: String(r.user_id),
+    rating: Number(r.rating ?? 0),
+    comment: String(r.comment ?? ''),
+    status: (String(r.status ?? 'pending') as Review['status']) ?? 'pending',
+    createdAt: String(r.created_at),
+  }
+}
+
+/** التقييمات المعتمدة لمنتج (تظهر للجميع) — صامت عند غياب الجدول */
+export async function loadApprovedReviews(productId: string): Promise<Review[]> {
+  if (!supabaseConfigured || !supabase) return []
+  try {
+    const { data, error } = await supabase
+      .from('product_reviews')
+      .select('*')
+      .eq('product_id', productId)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false })
+      .limit(50)
+    if (error || !data) return []
+    return (data as Record<string, unknown>[]).map(mapReviewRow)
+  } catch {
+    return []
+  }
+}
+
+/** تقييم المستخدم الحالي لهذا المنتج (إن وجد — للعرض والتعديل) */
+export async function loadMyReview(productId: string, userId: string): Promise<Review | null> {
+  if (!supabaseConfigured || !supabase) return null
+  try {
+    const { data, error } = await supabase
+      .from('product_reviews')
+      .select('*')
+      .eq('product_id', productId)
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (error || !data) return null
+    return mapReviewRow(data as Record<string, unknown>)
+  } catch {
+    return null
+  }
+}
+
+/** إرسال/تعديل تقييم — يعود للمراجعة عند التعديل */
+export async function submitReview(
+  productId: string,
+  rating: number,
+  comment: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  const { data, error } = await supabase.rpc('submit_review', {
+    p_product_id: productId,
+    p_rating: rating,
+    p_comment: comment,
+  })
+  if (error) return { ok: false, error: 'تعذّر إرسال التقييم — حاول مرة أخرى' }
+  const res = data as { ok?: boolean; error?: string } | null
+  if (!res?.ok) return { ok: false, error: res?.error ?? 'تعذّر إرسال التقييم' }
+  return { ok: true }
+}
+
+/** معرّفات منتجات المفضلة للمستخدم الحالي — صامت عند غياب الجدول */
+export async function loadWishlistIds(userId: string): Promise<string[]> {
+  if (!supabaseConfigured || !supabase) return []
+  try {
+    const { data, error } = await supabase.from('wishlist').select('product_id').eq('user_id', userId)
+    if (error || !data) return []
+    return (data as { product_id: string }[]).map((r) => String(r.product_id))
+  } catch {
+    return []
+  }
+}
+
+/** إضافة/إزالة منتج من المفضلة — صامت عند الفشل */
+export async function setWishlisted(userId: string, productId: string, wished: boolean): Promise<boolean> {
+  if (!supabaseConfigured || !supabase) return false
+  try {
+    if (wished) {
+      const { error } = await supabase.from('wishlist').insert({ user_id: userId, product_id: productId })
+      return !error
+    }
+    const { error } = await supabase
+      .from('wishlist')
+      .delete()
+      .eq('user_id', userId)
+      .eq('product_id', productId)
+    return !error
+  } catch {
+    return false
+  }
+}
+
+/** رصيد نقاط الولاء للمستخدم الحالي — null عند غياب الجدول أو عدم الدخول */
+export async function loadLoyaltyBalance(): Promise<number | null> {
+  if (!supabaseConfigured || !supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('loyalty_balance')
+    if (error) return null
+    const res = data as { ok?: boolean; points?: number } | null
+    if (!res?.ok) return null
+    return Number(res.points ?? 0)
+  } catch {
+    return null
+  }
+}
+
+/** منح نقاط طلب مؤكد — صامت تماماً (الطلب نفسه مسجَّل أصلاً) */
+export async function awardLoyaltyPoints(orderId: string): Promise<void> {
+  if (!supabaseConfigured || !supabase) return
+  try {
+    await supabase.rpc('award_loyalty_points', { p_order_id: orderId })
+  } catch {
+    /* تجاهل — النقاط تُراجَع من اللوحة */
+  }
+}
+
+/** استبدال نقاط برصيد محفظة */
+export async function redeemLoyaltyPoints(
+  points: number,
+): Promise<{ ok: true; usd: number; balance: number; wallet: number } | { ok: false; error: string }> {
+  if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  const { data, error } = await supabase.rpc('redeem_loyalty_points', { p_points: points })
+  if (error) return { ok: false, error: 'تعذّر استبدال النقاط — حاول مرة أخرى' }
+  const res = data as { ok?: boolean; error?: string; usd?: number; balance?: number; wallet?: number } | null
+  if (!res?.ok)
+    return { ok: false, error: res?.error ?? 'تعذّر استبدال النقاط' }
+  return {
+    ok: true,
+    usd: Number(res.usd ?? 0),
+    balance: Number(res.balance ?? 0),
+    wallet: Number(res.wallet ?? 0),
+  }
+}
+
+/** أقرب عرض خصم له تاريخ انتهاء — null عند غيابه أو غياب الدالة */
+export async function loadActiveOffer(): Promise<ActiveOffer | null> {
+  if (!supabaseConfigured || !supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('active_discount_offer')
+    if (error) return null
+    const res = data as { ok?: boolean; code?: string; discount_type?: string; value?: number; expires_at?: string } | null
+    if (!res?.ok || !res.code || !res.expires_at) return null
+    return {
+      code: String(res.code),
+      type: (res.discount_type === 'fixed' ? 'fixed' : 'percent') as ActiveOffer['type'],
+      value: Number(res.value ?? 0),
+      expiresAt: String(res.expires_at),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** منتجات اشتراها زبائن مع هذا المنتج (من طلبات حقيقية) — فارغ عند غياب البيانات */
+export async function loadRelatedProducts(productId: string): Promise<RelatedProduct[]> {
+  if (!supabaseConfigured || !supabase) return []
+  try {
+    const { data, error } = await supabase.rpc('related_products', { p_product_id: productId })
+    if (error) return []
+    const res = data as { ok?: boolean; products?: { product_id: string; times: number }[] } | null
+    if (!res?.ok || !Array.isArray(res.products)) return []
+    return res.products.map((p) => ({ productId: String(p.product_id), times: Number(p.times ?? 0) }))
+  } catch {
+    return []
   }
 }

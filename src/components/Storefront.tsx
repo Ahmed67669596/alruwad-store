@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { formatSdg, formatUsd } from '../lib/format'
 import { priceMain, type Currency } from '../lib/currency'
 import type { Product, Settings } from '../lib/types'
+import { OfferCountdown } from './OfferCountdown'
 import { ProductCard, ProductImage } from './ProductCard'
 
 const CAT_ICONS: Record<string, string> = {
@@ -31,6 +32,8 @@ export function Storefront({
   onShopCat,
   onOpenShop,
   onOpenProduct,
+  wishlist,
+  onToggleWishlist,
 }: {
   products: Product[]
   categories: { key: string; name: string; blurb: string; sortOrder: number }[]
@@ -45,6 +48,10 @@ export function Storefront({
   onShopCat: (c: string) => void
   onOpenShop: (cat: string) => void
   onOpenProduct: (slug: string) => void
+  /** معرّفات منتجات مفضلة المستخدم الحالي (فارغ للضيف) */
+  wishlist: string[]
+  /** تبديل المفضلة — يوجّه الضيف لتسجيل الدخول */
+  onToggleWishlist: (slug: string) => void
 }) {
   const [sort, setSort] = useState<SortKey>('popular')
   const [page, setPage] = useState(1)
@@ -147,7 +154,15 @@ export function Storefront({
   const productGrid = (items: Product[]) => (
     <div className="grid">
       {items.map((p) => (
-        <ProductCard currency={currency} key={p.slug} onOpen={onOpenProduct} product={p} settings={settings} />
+        <ProductCard
+          currency={currency}
+          key={p.slug}
+          onOpen={onOpenProduct}
+          onToggleWishlist={onToggleWishlist}
+          product={p}
+          settings={settings}
+          wishlisted={wishlist.includes(p.id)}
+        />
       ))}
     </div>
   )
@@ -168,6 +183,8 @@ export function Storefront({
           </div>
         </div>
       ) : null}
+
+      {mode === 'home' && !searching ? <OfferCountdown /> : null}
 
       {mode === 'home' && !searching && heroSlides.length > 0 ? (
         <div className="section hero-wrap">

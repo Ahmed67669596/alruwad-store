@@ -26,16 +26,35 @@ export function ProductCard({
   settings,
   currency,
   onOpen,
+  wishlisted = false,
+  onToggleWishlist,
 }: {
   product: Product
   settings: Settings
   currency: Currency
   onOpen: (slug: string) => void
+  /** true عندما يكون المنتج في مفضلة المستخدم الحالي */
+  wishlisted?: boolean
+  /** يُمرَّر من المتجر فقط — غيابه يخفي زر القلب */
+  onToggleWishlist?: (slug: string) => void
 }) {
   return (
     <div className="rcard" onClick={() => onOpen(product.slug)} role="button">
       <div className="rcard-img">
         <img alt="" className="rcard-shop-mark" src="/brand/logo-v6.webp" />
+        {onToggleWishlist ? (
+          <button
+            aria-label={wishlisted ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+            className={`wish-btn ${wishlisted ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleWishlist(product.slug)
+            }}
+            type="button"
+          >
+            {wishlisted ? '❤️' : '🤍'}
+          </button>
+        ) : null}
         <ProductImage product={product} />
       </div>
       <div className="rcard-strip" dir="ltr">alrwad-shop.vercel.app</div>

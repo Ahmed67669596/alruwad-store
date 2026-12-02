@@ -44,6 +44,35 @@ export interface Settings {
   whatsapp: string
   messengerId: string
   facebookUrl: string
+  /** نقاط الولاء: كم نقطة يكسبها الزبون لكل 1 دولار (افتراضي 1) */
+  loyaltyEarnPerUsd: number | null
+  /** استبدال النقاط: كم نقطة = 1 دولار رصيد محفظة (افتراضي 100) */
+  loyaltyRedeemRate: number | null
+}
+
+/** تقييم منتج: يظهر في المتجر فقط بعد اعتماد الأدمن */
+export interface Review {
+  id: string
+  productId: string
+  userId: string
+  rating: number
+  comment: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+}
+
+/** أقرب عرض خصم له تاريخ انتهاء — لبانر العدّاد التنازلي */
+export interface ActiveOffer {
+  code: string
+  type: 'percent' | 'fixed'
+  value: number
+  expiresAt: string
+}
+
+/** منتج اشتراه زبائن مع منتج آخر (من طلبات حقيقية) */
+export interface RelatedProduct {
+  productId: string
+  times: number
 }
 
 export interface CartLine {

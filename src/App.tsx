@@ -11,7 +11,7 @@ import { WalletPage } from './components/WalletPage'
 import './index.css'
 import { addToCart, cartCount, loadCart, removeLine, saveCart, setQty } from './lib/cart'
 import { loadCurrency, saveCurrency, type Currency } from './lib/currency'
-import { loadStoreData, type StoreData } from './lib/store'
+import { loadStoreData, loadWishlistIds, setWishlisted, type StoreData } from './lib/store'
 import { messengerLink, waLink } from './lib/format'
 import { supabase } from './lib/supabase'
 import type { CartLine } from './lib/types'
@@ -57,6 +57,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
   const [currencyOpen, setCurrencyOpen] = useState(false)
+  /** معرّفات منتجات مفضلة المستخدم الحالي (فارغ للضيف) */
+  const [wishlist, setWishlist] = useState<string[]>([])
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash())
@@ -77,6 +79,39 @@ export default function App() {
     })
     return () => sub.subscription.unsubscribe()
   }, [])
+
+  // تحميل المفضلة عند تغيّر المستخدم (للمسجّلين فقط)
+  useEffect(() => {
+    if (!user) {
+      setWishlist([])
+      return
+    }
+    let alive = true
+    void loadWishlistIds(user.id).then((ids) => {
+      if (alive) setWishlist(ids)
+    })
+    return () => {
+      alive = false
+    }
+  }, [user])
+
+  /** تبديل المفضلة — الضيف يُوجَّه لتسجيل الدخول */
+  const toggleWishlist = useCallback(
+    (slug: string) => {
+      if (!user) {
+        go('/login')
+        return
+      }
+      const product = data?.products.find((p) => p.slug === slug)
+      if (!product) return
+      const has = wishlist.includes(product.id)
+      setWishlist((w) => (has ? w.filter((id) => id !== product.id) : [...w, product.id]))
+      void setWishlisted(user.id, product.id, !has).then((ok) => {
+        if (!ok) setWishlist((w) => (has ? [...w, product.id] : w.filter((id) => id !== product.id)))
+      })
+    },
+    [user, data, wishlist],
+  )
 
   useEffect(() => {
     saveCart(cart)
@@ -242,10 +277,12 @@ export default function App() {
           onOpenShop={openShop}
           onQueryChange={setQuery}
           onShopCat={setShopCat}
+          onToggleWishlist={toggleWishlist}
           products={products}
           query={query}
           settings={settings}
           shopCat={shopCat}
+          wishlist={wishlist}
         />
       )}
 
@@ -260,10 +297,12 @@ export default function App() {
           onOpenShop={openShop}
           onQueryChange={setQuery}
           onShopCat={setShopCat}
+          onToggleWishlist={toggleWishlist}
           products={products}
           query={query}
           settings={settings}
           shopCat={shopCat}
+          wishlist={wishlist}
         />
       )}
 
@@ -274,8 +313,13 @@ export default function App() {
           onBack={() => go('/shop')}
           onGoHome={() => go('/')}
           onGoShop={() => openShop('all')}
+          onOpenProduct={(slug) => go(`/product/${slug}`)}
+          onToggleWishlist={toggleWishlist}
           product={currentProduct}
+          products={products}
           settings={settings}
+          user={user}
+          wishlisted={wishlist.includes(currentProduct.id)}
         />
       )}
 
@@ -306,7 +350,19 @@ export default function App() {
       {route.name === 'login' && <LoginPage onBack={() => go('/')} />}
 
       {route.name === 'account' && (
-        <AccountPage onBack={() => go('/')} onGoLogin={() => go('/login')} onGoWallet={() => go('/wallet')} onGoTrack={(num) => goTrack(num)} user={user} />
+        <AccountPage
+          currency={currency}
+          onBack={() => go('/')}
+          onGoLogin={() => go('/login')}
+          onGoTrack={(num) => goTrack(num)}
+          onGoWallet={() => go('/wallet')}
+          onOpenProduct={(slug) => go(`/product/${slug}`)}
+          onToggleWishlist={toggleWishlist}
+          products={products}
+          settings={settings}
+          user={user}
+          wishlist={wishlist}
+        />
       )}
 
       {route.name === 'wallet' && (
