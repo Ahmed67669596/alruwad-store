@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { priceMain, priceSub, type Currency } from '../lib/currency'
 import type { Product, Settings } from '../lib/types'
 
 export function ProductImage({ product, large = false }: { product: Product; large?: boolean }) {
-  if (product.imageUrl) {
-    return <img alt={product.nameAr} src={product.imageUrl} />
+  const [imgFailed, setImgFailed] = useState(false)
+  if (product.imageUrl && !imgFailed) {
+    return <img alt={product.nameAr} src={product.imageUrl} onError={() => setImgFailed(true)} />
   }
   return (
     <span className="card-mark" style={large ? { fontSize: 120 } : undefined}>
