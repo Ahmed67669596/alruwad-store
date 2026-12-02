@@ -16,11 +16,15 @@ export function rowToOrder(r: Record<string, unknown>): Order {
     paidViaWallet: Boolean(r.paid_via_wallet),
     discountCode: (r.discount_code as string | null) ?? null,
     discountUsd: Number(r.discount_usd ?? 0),
+    userId: (r.user_id as string | null) ?? null,
+    customerEmail: (r.customer_email as string | null) ?? null,
   }
 }
 
 /**
- * إرسال طلب جديد إلى قاعدة البيانات (المجهول مسموح له بالإدخال فقط).
+ * إرسال طلب جديد إلى قاعدة البيانات — للمستخدمين المسجَّلين فقط
+ * (سياسة RLS «authenticated insert orders» ترفض أي إدخال بلا user_id
+ * مطابق للمستخدم الحالي، فلا طلب كضيف على مستوى قاعدة البيانات).
  * يرجع معرّف الطلب عند النجاح، أو رسالة خطأ عربية عند الفشل.
  */
 export async function submitOrder(input: {
@@ -29,13 +33,16 @@ export async function submitOrder(input: {
   items: OrderItem[]
   totalUsd: number
   totalSdg: number | null
-  /** معرّف مستخدم Supabase Auth عند تسجيل الدخول؛ null للطلب كضيف */
-  userId?: string | null
+  /** معرّف مستخدم Supabase Auth — إلزامي؛ بدونه يرفض RLS الإدخال */
+  userId: string
+  /** إيميل الحساب المسجَّل — يُحفظ مع الطلب ويُعرض في لوحة الأدمن */
+  customerEmail?: string | null
   /** كود الخصم المطبق (إن وجد) وقيمته بالدولار — يُحفظ مع الطلب */
   discountCode?: string | null
   discountUsd?: number
 }): Promise<{ ok: true; id: string; discountSaved: boolean } | { ok: false; error: string }> {
   if (!supabaseConfigured || !supabase) return { ok: false, error: 'لا يوجد اتصال بقاعدة البيانات' }
+  if (!input.userId) return { ok: false, error: 'سجّل الدخول أولاً لإتمام الطلب' }
   // يولّد العميل معرّف الطلب بنفسه ويُدرجه دون طلب الصف راجعاً:
   // دور المجهول لا يملك سياسة SELECT على الطلبات (وهي خاصة بالمالك/التاجر)،
   // وطلب الإرجاع (.select) بعد الإدخال كان يرفضه RLS رغم نجاح الإدخال نفسه.
@@ -51,7 +58,8 @@ export async function submitOrder(input: {
     items: input.items,
     total_usd: input.totalUsd,
     total_sdg: input.totalSdg,
-    user_id: input.userId ?? null,
+    user_id: input.userId,
+    customer_email: input.customerEmail ?? null,
     status: 'new',
   }
   try {

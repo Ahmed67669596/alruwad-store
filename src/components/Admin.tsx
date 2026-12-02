@@ -2036,6 +2036,9 @@ export function Admin() {
                       >
                         <span>
                           <b>#{o.id.slice(0, 8).toUpperCase()}</b> — {o.customerName}
+                          {o.customerEmail ? (
+                            <span className="muted" dir="ltr" style={{ display: 'block', fontSize: 11 }}>{o.customerEmail}</span>
+                          ) : null}
                         </span>
                         <span className="muted">
                           ${o.totalUsd} — {new Date(o.createdAt).toLocaleString('ar')}
@@ -2173,6 +2176,9 @@ export function Admin() {
                   <span>
                     <b>#{o.id.slice(0, 8).toUpperCase()}</b> — {o.customerName}
                     <span className="muted"> — {ORDER_STATUS_LABELS[o.status]}</span>
+                    {o.customerEmail ? (
+                      <span className="muted" dir="ltr" style={{ display: 'block', fontSize: 11 }}>{o.customerEmail}</span>
+                    ) : null}
                   </span>
                   <span>
                     <b>${o.totalUsd}</b>
@@ -3108,6 +3114,16 @@ function OrdersTable({
             </span>
             <span className="muted">{new Date(o.createdAt).toLocaleString('ar')}</span>
           </div>
+          {o.customerEmail ? (
+            <div style={{ fontSize: 12, marginTop: 4 }} className="muted">
+              حساب الزبون: <span dir="ltr">{o.customerEmail}</span>
+              {o.userId ? <span dir="ltr"> — {o.userId.slice(0, 8)}</span> : null}
+            </div>
+          ) : (
+            <div style={{ fontSize: 12, marginTop: 4 }} className="muted">
+              بدون حساب مسجَّل — طلب قبل إلزام تسجيل الدخول
+            </div>
+          )}
           <div style={{ fontSize: 13, marginTop: 6 }}>
             {o.items.map((it, i) => (
               <div key={i}>

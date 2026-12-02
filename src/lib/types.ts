@@ -116,6 +116,10 @@ export interface Order {
   /** كود الخصم المطبق على الطلب (إن وجد) وقيمة الخصم بالدولار */
   discountCode?: string | null
   discountUsd?: number
+  /** معرّف حساب Supabase Auth الذي أنشأ الطلب (إلزامي منذ 2026-12-02) */
+  userId?: string | null
+  /** إيميل الحساب الذي أنشأ الطلب — يُعرض في لوحة الأدمن لتحديد صاحب الطلب */
+  customerEmail?: string | null
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

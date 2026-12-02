@@ -1,17 +1,17 @@
 :root {
-  --bg: #000000;
-  --surface: #0b0f14;
-  --surface-2: #11161d;
-  --border: #1e293b;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --neon: #00d4ff;
-  --neon-2: #00e5ff;
+  --bg: #0f151c;
+  --surface: #161e29;
+  --surface-2: #1c2531;
+  --border: #263242;
+  --text: #e9eef3;
+  --muted: #a3b1c2;
+  --neon: #38bdf8;
+  --neon-2: #7dd3fc;
   --neon-dark: #0284c7;
-  --violet: #8b5cf6;
-  --violet-2: #a78bfa;
+  --violet: #7d6ce8;
+  --violet-2: #a99df5;
   /* التدرج التوقيعي للمتجر: سماوي نيون ← بنفسجي خفيف (تمييزات فقط، والأساس سماوي) */
-  --sig: linear-gradient(135deg, #00d4ff 0%, #38bdf8 45%, #8b5cf6 100%);
+  --sig: linear-gradient(135deg, #38bdf8 0%, #60a5fa 45%, #7d6ce8 100%);
   --green: #22c55e;
   --red: #ef4444;
   --radius: 16px;
@@ -36,7 +36,7 @@ input, select, textarea { font-family: inherit; }
 
 /* ---------- شريط الإعلان ---------- */
 .announce {
-  background: linear-gradient(90deg, #0369a1, #00d4ff);
+  background: linear-gradient(90deg, #075985, #38bdf8);
   color: #001018;
   font-weight: 700;
   font-size: 13px;
@@ -50,7 +50,7 @@ input, select, textarea { font-family: inherit; }
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(0, 0, 0, 0.96);
+  background: rgba(15, 21, 28, 0.96);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
   border-radius: 0 0 20px 20px;
@@ -162,18 +162,18 @@ input, select, textarea { font-family: inherit; }
 }
 .menu-item-icon { display: inline-flex; flex: none; color: var(--muted); }
 .menu-item.active .menu-item-icon { color: var(--neon); }
-.menu-item.active { background: #06202a; color: var(--neon); }
+.menu-item.active { background: rgba(56, 189, 248, 0.13); color: var(--neon); }
 .menu-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
 
 /* ---------- شريط الأخبار المتحرك ---------- */
-.ticker { background: linear-gradient(90deg, #0369a1, #00d4ff); overflow: hidden; padding: 8px 0; }
+.ticker { background: linear-gradient(90deg, #075985, #38bdf8); overflow: hidden; padding: 8px 0; }
 .ticker-track { display: inline-flex; white-space: nowrap; direction: ltr; animation: ticker-scroll 22s linear infinite; }
 .ticker-track span { color: #001018; font-weight: 700; font-size: 13px; padding-inline-end: 48px; }
 @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* ---------- الهيرو (كاروسيل) ---------- */
 .hero-wrap { padding: 14px 14px 0; max-width: 1200px; margin: 0 auto; }
-.carousel { position: relative; border-radius: 24px; overflow: hidden; border: 1px solid var(--border); background: linear-gradient(135deg, #04121c, #000); min-height: 220px; }
+.carousel { position: relative; border-radius: 24px; overflow: hidden; border: 1px solid var(--border); background: linear-gradient(135deg, #0a1826, #0f151c); min-height: 220px; }
 .slide { display: none; align-items: center; gap: 16px; padding: 22px 56px; }
 .slide.active { display: flex; }
 .slide-text { flex: 1; min-width: 0; text-align: right; }
@@ -187,11 +187,11 @@ input, select, textarea { font-family: inherit; }
   flex-shrink: 0;
   border-radius: 16px;
   overflow: hidden;
-  background: #0a1620;
+  background: #131c27;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(0, 212, 255, .35);
+  border: 1px solid rgba(56, 189, 248, .35);
 }
 .slide-img img { width: 100%; height: 100%; object-fit: cover; }
 .slide-img .card-mark { font-size: 64px; }
@@ -203,7 +203,7 @@ input, select, textarea { font-family: inherit; }
   height: 38px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: rgba(0, 0, 0, .7);
+  background: rgba(15, 21, 28, .75);
   color: var(--text);
   font-size: 22px;
   z-index: 2;
@@ -264,12 +264,12 @@ input, select, textarea { font-family: inherit; }
   align-items: center;
   gap: 6px;
 }
-.cat-tile.active { border-color: var(--neon); background: #06202a; }
+.cat-tile.active { border-color: var(--neon); background: rgba(56, 189, 248, 0.13); }
 .cat-icon {
   font-size: 26px;
   line-height: 1;
-  background: #06202a;
-  border: 1px solid rgba(0, 212, 255, .35);
+  background: rgba(56, 189, 248, 0.13);
+  border: 1px solid rgba(56, 189, 248, .35);
   border-radius: 12px;
   width: 52px;
   height: 52px;
@@ -309,8 +309,8 @@ input, select, textarea { font-family: inherit; }
 @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1100px) { .grid { grid-template-columns: repeat(6, 1fr); gap: 14px; } }
 .rcard {
-  background: linear-gradient(160deg, #0b1e2b, #000);
-  border: 1px solid rgba(0, 212, 255, .45);
+  background: linear-gradient(160deg, #12202e, #0f151c);
+  border: 1px solid rgba(56, 189, 248, .4);
   border-radius: 20px;
   overflow: hidden;
   cursor: pointer;
@@ -321,7 +321,7 @@ input, select, textarea { font-family: inherit; }
 .rcard-img {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: radial-gradient(circle at 50% 30%, #0a2a3a, #000);
+  background: radial-gradient(circle at 50% 30%, #122636, #0f151c);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -341,13 +341,13 @@ input, select, textarea { font-family: inherit; }
 }
 .rcard-img .card-mark { font-size: 72px; }
 .rcard-strip {
-  background: rgba(0, 212, 255, .14);
+  background: rgba(56, 189, 248, .14);
   color: var(--neon);
   font-size: 10px;
   text-align: center;
   padding: 5px 4px;
   letter-spacing: .5px;
-  border-top: 1px solid rgba(0, 212, 255, .25);
+  border-top: 1px solid rgba(56, 189, 248, .25);
 }
 .rcard-name { text-align: center; font-weight: 800; font-size: 13px; line-height: 1.5; padding: 8px 6px 0; }
 .rcard-price { text-align: center; color: var(--neon); font-weight: 800; font-size: 13px; padding: 2px 6px 10px; margin-top: auto; }
@@ -401,12 +401,12 @@ input, select, textarea { font-family: inherit; }
   margin: 12px auto;
   border-radius: 20px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 30%, #0a2a3a, #000);
+  background: radial-gradient(circle at 50% 30%, #122636, #0f151c);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(0, 212, 255, .4);
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, .15), 0 8px 30px rgba(0, 212, 255, .12);
+  border: 1px solid rgba(56, 189, 248, .4);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, .15), 0 8px 30px rgba(56, 189, 248, .12);
 }
 .detail-raya .detail-img { max-width: none; margin: 0; }
 .detail-img img { width: 100%; height: 100%; object-fit: cover; }
@@ -486,7 +486,7 @@ input, select, textarea { font-family: inherit; }
 
 /* ---------- السلة ---------- */
 .cart-line { display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; align-items: center; }
-.cart-line img, .cart-line .mini-mark { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #0a1620; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: var(--neon); flex-shrink: 0; }
+.cart-line img, .cart-line .mini-mark { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #131c27; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: var(--neon); flex-shrink: 0; }
 .cart-line-info { flex: 1; min-width: 0; }
 .cart-line-info b { font-size: 14px; display: block; }
 .cart-line-info small { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
@@ -495,7 +495,7 @@ input, select, textarea { font-family: inherit; }
 .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
 .totals .grand { font-size: 18px; font-weight: 800; color: var(--neon); border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; line-height: 1.8; }
-.order-number-box { text-align: center; background: var(--surface); border: 1px solid rgba(0, 212, 255, .5); border-radius: var(--radius); padding: 18px 12px; margin: 14px 0; }
+.order-number-box { text-align: center; background: var(--surface); border: 1px solid rgba(56, 189, 248, .4); border-radius: var(--radius); padding: 18px 12px; margin: 14px 0; }
 .order-number-box .order-label { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
 .order-number-box .order-number { font-size: 34px; font-weight: 900; color: var(--neon); letter-spacing: 2px; direction: ltr; }
 .order-number-box .order-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
@@ -507,7 +507,7 @@ input, select, textarea { font-family: inherit; }
   left: 0;
   right: 0;
   z-index: 40;
-  background: rgba(0, 0, 0, .96);
+  background: rgba(15, 21, 28, .96);
   border-top: 1px solid var(--border);
   border-radius: 20px 20px 0 0;
   display: flex;
@@ -623,14 +623,14 @@ input, select, textarea { font-family: inherit; }
   align-items: center;
   justify-content: center;
   padding: 24px 14px;
-  background: linear-gradient(180deg, #020617 0%, #000 100%);
+  background: linear-gradient(180deg, #0b1220 0%, #0f151c 100%);
 }
 .login-card { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 26px 20px; text-align: center; }
 .login-logo { width: 84px; height: 84px; border-radius: 20px; object-fit: cover; }
 .login-card h1 { font-size: 22px; margin: 12px 0 4px; }
 .login-card .btn-google { background: #fff; color: #111; border-color: #fff; }
 .login-card .g-mark { font-weight: 900; font-size: 18px; color: #4285f4; }
-.login-card .btn-email { background: #0b0f14; border-color: var(--border); }
+.login-card .btn-email { background: var(--surface-2); border-color: var(--border); }
 .login-divider { color: var(--muted); font-size: 13px; margin: 14px 0; }
 .login-card .field { text-align: right; }
 
@@ -822,8 +822,8 @@ input, select, textarea { font-family: inherit; }
 
 /* تبويبات نشطة + أزرار رئيسية بنفسجية (بدل السماوي النيوني) */
 .admin-shell .admin-nav-item.active {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.28), rgba(139, 92, 246, 0.06));
-  border-color: rgba(139, 92, 246, 0.55);
+  background: linear-gradient(90deg, rgba(125, 108, 232, 0.28), rgba(125, 108, 232, 0.06));
+  border-color: rgba(125, 108, 232, 0.55);
   color: var(--admin-violet-soft);
 }
 .admin-shell .admin-tab.active, .admin-login .admin-tab.active {
@@ -892,7 +892,7 @@ input, select, textarea { font-family: inherit; }
   height: 36px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(15, 21, 28, 0.6);
   color: #fff;
   font-size: 17px;
   line-height: 1;
@@ -947,8 +947,8 @@ input, select, textarea { font-family: inherit; }
 }
 .offer-banner code {
   direction: ltr;
-  background: rgba(34, 211, 238, 0.2);
-  border: 1px dashed #22d3ee;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px dashed #38bdf8;
   border-radius: 8px;
   padding: 2px 10px;
   font-weight: 700;
@@ -997,7 +997,7 @@ input, select, textarea { font-family: inherit; }
 
 /* ===== هوية واجهة المتجر — «الرواد شوب» (2026-12-02) ===== */
 /* الطبقة الشخصية للمتجر فوق هوية v6: الأسود + السماوي النيوني أساساً، مع تدرج
-   توقيعي سماوي ← بنفسجي خفيف (#8b5cf6) يُستخدم باعتدال في التمييزات والتدرجات
+   توقيعي سماوي ← بنفسجي خفيف (#7d6ce8) يُستخدم باعتدال في التمييزات والتدرجات
    فقط — يربط المتجر بعائلة لوحة الأدمن دون سرقة هويتها، ولا أخضر الراية أبداً.
    كل القواعد تحت .app (جذر المتجر) فلا يسرّب شيء إلى لوحة الأدمن
    (.admin-shell / .admin-login). الأسعار تبقى سماوية واضحة دائماً. */
@@ -1005,18 +1005,18 @@ input, select, textarea { font-family: inherit; }
 /* --- خلفية الصفحة: توهجان خافتان (سماوي أعلى، بنفسجي أسفل) فوق الأسود --- */
 .app {
   background:
-    radial-gradient(640px 320px at 88% -4%, rgba(0, 212, 255, 0.13), transparent 70%),
-    radial-gradient(520px 300px at 6% 0%, rgba(139, 92, 246, 0.11), transparent 70%),
+    radial-gradient(640px 320px at 88% -4%, rgba(56, 189, 248, 0.07), transparent 70%),
+    radial-gradient(520px 300px at 6% 0%, rgba(125, 108, 232, 0.06), transparent 70%),
     var(--bg);
   background-attachment: fixed;
 }
 
 /* --- الهيدر: شعار متوهج + اسم بتدرج توقيعي --- */
-.app .header { box-shadow: 0 10px 34px rgba(0, 212, 255, 0.09); }
+.app .header { box-shadow: 0 6px 18px rgba(56, 189, 248, 0.05); }
 .app .brand img,
 .app .menu-head img,
 .app .footer-brand img {
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.45), 0 0 16px rgba(0, 212, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4), 0 0 8px rgba(56, 189, 248, 0.18);
 }
 .app .brand-name,
 .app .footer-brand b {
@@ -1028,25 +1028,25 @@ input, select, textarea { font-family: inherit; }
 .app .menu-btn:hover,
 .app .account-btn:hover,
 .app .currency-btn:hover {
-  border-color: rgba(0, 212, 255, 0.55);
-  box-shadow: 0 0 12px rgba(0, 212, 255, 0.22);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.11);
 }
 
 /* --- البحث --- */
 .app .search-input:focus {
   border-color: var(--neon);
-  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.08);
 }
 .app .search-btn {
   background: var(--sig);
   border-color: transparent;
   color: #001018;
-  box-shadow: 0 4px 16px rgba(0, 212, 255, 0.28);
+  box-shadow: 0 2px 8px rgba(56, 189, 248, 0.14);
 }
 
 /* --- شريط الإعلان والشريط المتحرك: التدرج يمتد إلى البنفسجي --- */
-.app .announce { background: linear-gradient(90deg, #0369a1, #00d4ff 55%, #8b5cf6); }
-.app .ticker { background: linear-gradient(90deg, #0369a1, #00d4ff 55%, #8b5cf6); }
+.app .announce { background: linear-gradient(90deg, #075985, #38bdf8 55%, #7d6ce8); }
+.app .ticker { background: linear-gradient(90deg, #075985, #38bdf8 55%, #7d6ce8); }
 
 /* --- عناوين الأقسام: علامة R التوقيعية + شارة عدد --- */
 .app .section-head h2 { display: flex; align-items: center; gap: 8px; }
@@ -1063,11 +1063,11 @@ input, select, textarea { font-family: inherit; }
   color: #001018;
   font-size: 15px;
   font-weight: 900;
-  box-shadow: 0 0 12px rgba(0, 212, 255, 0.45);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.22);
 }
 .app .section-head span {
-  background: rgba(0, 212, 255, 0.1);
-  border: 1px solid rgba(0, 212, 255, 0.25);
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.25);
   border-radius: 999px;
   padding: 2px 10px;
 }
@@ -1075,11 +1075,11 @@ input, select, textarea { font-family: inherit; }
 /* --- الهيرو: طبقات توهج + علامة R مائية عملاقة + حبة الفئة + سعر متوهج --- */
 .app .carousel {
   background:
-    radial-gradient(420px 220px at 92% 0%, rgba(0, 212, 255, 0.22), transparent 65%),
-    radial-gradient(420px 240px at 4% 100%, rgba(139, 92, 246, 0.28), transparent 65%),
-    linear-gradient(135deg, #04121c, #000);
-  border: 1px solid rgba(0, 212, 255, 0.35);
-  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.18), 0 12px 40px rgba(0, 212, 255, 0.12);
+    radial-gradient(420px 220px at 92% 0%, rgba(56, 189, 248, 0.11), transparent 65%),
+    radial-gradient(420px 240px at 4% 100%, rgba(125, 108, 232, 0.14), transparent 65%),
+    linear-gradient(135deg, #0a1826, #0f151c);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 0 1px rgba(125, 108, 232, 0.09), 0 6px 20px rgba(56, 189, 248, 0.06);
 }
 .app .carousel::after {
   content: "R";
@@ -1089,34 +1089,34 @@ input, select, textarea { font-family: inherit; }
   font-size: 150px;
   font-weight: 900;
   line-height: 1;
-  color: rgba(0, 212, 255, 0.05);
+  color: rgba(56, 189, 248, 0.05);
   pointer-events: none;
 }
 .app .slide.active { position: relative; z-index: 1; }
 .app .slide-eyebrow {
   display: inline-block;
-  background: linear-gradient(90deg, rgba(0, 212, 255, 0.18), rgba(139, 92, 246, 0.18));
-  border: 1px solid rgba(0, 212, 255, 0.35);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(125, 108, 232, 0.18));
+  border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 999px;
   padding: 3px 10px;
 }
-.app .slide-price { text-shadow: 0 0 18px rgba(0, 212, 255, 0.45); }
-.app .slide-img { border: 1px solid rgba(0, 212, 255, 0.4); box-shadow: 0 0 24px rgba(0, 212, 255, 0.15); }
+.app .slide-price { text-shadow: 0 0 9px rgba(56, 189, 248, 0.22); }
+.app .slide-img { border: 1px solid rgba(56, 189, 248, 0.4); box-shadow: 0 0 12px rgba(56, 189, 248, 0.08); }
 .app .dot.active { background: var(--sig); }
 
 /* --- الفئات: بطاقات زجاجية + أيقونة متدرجة --- */
 .app .cat-tile {
   background: linear-gradient(160deg, rgba(17, 22, 29, 0.88), rgba(0, 0, 0, 0.78));
-  border: 1px solid rgba(0, 212, 255, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.16);
 }
 .app .cat-tile.active {
-  background: linear-gradient(160deg, rgba(0, 212, 255, 0.22), rgba(139, 92, 246, 0.18));
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.22), rgba(125, 108, 232, 0.18));
   border-color: var(--neon);
-  box-shadow: 0 0 16px rgba(0, 212, 255, 0.25);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.12);
 }
 .app .cat-icon {
-  background: linear-gradient(135deg, rgba(0, 212, 255, 0.25), rgba(139, 92, 246, 0.25));
-  border: 1px solid rgba(0, 212, 255, 0.4);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(125, 108, 232, 0.25));
+  border: 1px solid rgba(56, 189, 248, 0.4);
 }
 
 /* --- الحبوب والترقيم والترتيب --- */
@@ -1135,9 +1135,9 @@ input, select, textarea { font-family: inherit; }
 /* --- بطاقات المنتجات: زجاجية + خط علوي متدرج + رفع وتوهج عند اللمس --- */
 .app .rcard {
   position: relative;
-  background: linear-gradient(160deg, rgba(11, 30, 43, 0.88), rgba(0, 0, 0, 0.9));
-  border: 1px solid rgba(0, 212, 255, 0.32);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(160deg, rgba(22, 30, 41, 0.88), rgba(15, 21, 28, 0.9));
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .app .rcard::before {
@@ -1153,18 +1153,18 @@ input, select, textarea { font-family: inherit; }
 .app .rcard:hover,
 .app .rcard:active {
   transform: translateY(-2px);
-  border-color: rgba(0, 212, 255, 0.65);
-  box-shadow: 0 10px 26px rgba(0, 212, 255, 0.18), 0 0 0 1px rgba(139, 92, 246, 0.25);
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 5px 13px rgba(56, 189, 248, 0.09), 0 0 0 1px rgba(125, 108, 232, 0.13);
 }
 .app .rcard-img {
   background:
-    radial-gradient(circle at 50% 100%, rgba(139, 92, 246, 0.14), transparent 60%),
-    radial-gradient(circle at 50% 30%, #0a2a3a, #000);
+    radial-gradient(circle at 50% 100%, rgba(125, 108, 232, 0.07), transparent 60%),
+    radial-gradient(circle at 50% 30%, #122636, #0f151c);
 }
 .app .rcard-strip {
-  background: linear-gradient(90deg, rgba(0, 212, 255, 0.16), rgba(139, 92, 246, 0.16));
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(125, 108, 232, 0.16));
 }
-.app .rcard-price { text-shadow: 0 0 12px rgba(0, 212, 255, 0.35); }
+.app .rcard-price { text-shadow: 0 0 6px rgba(56, 189, 248, 0.18); }
 
 /* --- الألواح والبطاقات الزجاجية في المتجر (وليس الأدمن) --- */
 .app .panel,
@@ -1176,29 +1176,29 @@ input, select, textarea { font-family: inherit; }
 .app .cart-line,
 .app .buy-card,
 .app .policies {
-  background: linear-gradient(160deg, rgba(17, 22, 29, 0.9), rgba(0, 0, 0, 0.85));
-  border: 1px solid rgba(0, 212, 255, 0.16);
+  background: linear-gradient(160deg, rgba(22, 30, 41, 0.9), rgba(15, 21, 28, 0.85));
+  border: 1px solid rgba(56, 189, 248, 0.16);
 }
 .app .buy-card {
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.06), 0 5px 15px rgba(0, 0, 0, 0.3);
 }
 .app .detail-img {
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.15), 0 8px 30px rgba(0, 212, 255, 0.12),
-    0 0 44px rgba(139, 92, 246, 0.1);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.08), 0 4px 15px rgba(56, 189, 248, 0.06),
+    0 0 22px rgba(125, 108, 232, 0.05);
 }
 .app .pkg-btn.selected {
-  background: linear-gradient(160deg, rgba(0, 212, 255, 0.16), rgba(139, 92, 246, 0.12));
-  box-shadow: 0 0 16px rgba(0, 212, 255, 0.18);
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.16), rgba(125, 108, 232, 0.12));
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.09);
 }
-.app .wallet-balance b { text-shadow: 0 0 22px rgba(0, 212, 255, 0.45); }
-.app .order-number-box { box-shadow: 0 0 24px rgba(0, 212, 255, 0.15); }
+.app .wallet-balance b { text-shadow: 0 0 11px rgba(56, 189, 248, 0.22); }
+.app .order-number-box { box-shadow: 0 0 12px rgba(56, 189, 248, 0.08); }
 
 /* --- الأزرار الرئيسية: التدرج التوقيعي (نص داكن — تباين كافٍ على الطرفين) --- */
 .app .btn-primary {
   background: var(--sig);
   border-color: transparent;
   color: #001018;
-  box-shadow: 0 6px 22px rgba(0, 212, 255, 0.28);
+  box-shadow: 0 3px 11px rgba(56, 189, 248, 0.14);
 }
 .app .btn-primary:hover { filter: brightness(1.08); }
 
@@ -1206,14 +1206,14 @@ input, select, textarea { font-family: inherit; }
 .app .bottom-nav {
   border-top: 1px solid transparent;
   background:
-    linear-gradient(rgba(0, 0, 0, 0.96), rgba(0, 0, 0, 0.96)) padding-box,
-    linear-gradient(90deg, rgba(0, 212, 255, 0.7), rgba(139, 92, 246, 0.7)) border-box;
+    linear-gradient(rgba(15, 21, 28, 0.96), rgba(15, 21, 28, 0.96)) padding-box,
+    linear-gradient(90deg, rgba(56, 189, 248, 0.5), rgba(125, 108, 232, 0.5)) border-box;
 }
-.app .bottom-nav button.active { text-shadow: 0 0 14px rgba(0, 212, 255, 0.6); }
+.app .bottom-nav button.active { text-shadow: 0 0 7px rgba(56, 189, 248, 0.3); }
 /* العنصر النشط داخل حبّة مستديرة بتدرج توقيعي خفيف (لا أخضر الراية أبداً) */
 .app .bottom-nav button.active span {
-  background: linear-gradient(90deg, rgba(0, 212, 255, 0.18), rgba(139, 92, 246, 0.18));
-  box-shadow: 0 0 16px rgba(0, 212, 255, 0.25);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(125, 108, 232, 0.18));
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.12);
 }
 
 /* --- الفوتر: خط علوي متدرج --- */
@@ -1221,22 +1221,22 @@ input, select, textarea { font-family: inherit; }
   border-top: 1px solid transparent;
   background:
     linear-gradient(var(--bg), var(--bg)) padding-box,
-    linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.5), rgba(139, 92, 246, 0.5), transparent) border-box;
+    linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.35), rgba(125, 108, 232, 0.35), transparent) border-box;
 }
 
 /* --- صفحة الدخول: توهج بنفسجي خفيف + بطاقة متوهجة --- */
 .app .login-page {
   background:
-    radial-gradient(520px 300px at 50% 0%, rgba(139, 92, 246, 0.16), transparent 70%),
-    linear-gradient(180deg, #020617 0%, #000 100%);
+    radial-gradient(520px 300px at 50% 0%, rgba(125, 108, 232, 0.08), transparent 70%),
+    linear-gradient(180deg, #0b1220 0%, #0f151c 100%);
 }
 .app .login-card {
-  border: 1px solid rgba(0, 212, 255, 0.3);
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.12), 0 20px 50px rgba(0, 0, 0, 0.5),
-    0 0 50px rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.06), 0 10px 25px rgba(0, 0, 0, 0.4),
+    0 0 25px rgba(125, 108, 232, 0.06);
 }
 .app .login-logo {
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.45), 0 0 22px rgba(0, 212, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4), 0 0 11px rgba(56, 189, 248, 0.18);
 }
 
 /* --- بانر العدّاد التنازلي (كان بلا أي تنسيق — الكلاس المستخدم غير معرّف) --- */
@@ -1244,9 +1244,9 @@ input, select, textarea { font-family: inherit; }
   margin: 12px 16px 0;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(0, 212, 255, 0.45);
-  background: linear-gradient(90deg, rgba(0, 212, 255, 0.14), rgba(139, 92, 246, 0.14));
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(125, 108, 232, 0.14));
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.06);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1257,8 +1257,8 @@ input, select, textarea { font-family: inherit; }
 }
 .app .offer-countdown b { color: var(--neon); }
 .app .offer-countdown b[dir="ltr"] {
-  background: rgba(0, 212, 255, 0.2);
-  border: 1px dashed #22d3ee;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px dashed #38bdf8;
   border-radius: 8px;
   padding: 2px 10px;
   font-weight: 700;
@@ -1284,5 +1284,5 @@ input, select, textarea { font-family: inherit; }
 }
 .app .stars-picker button.active {
   color: #f59e0b;
-  text-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+  text-shadow: 0 0 6px rgba(245, 158, 11, 0.25);
 }

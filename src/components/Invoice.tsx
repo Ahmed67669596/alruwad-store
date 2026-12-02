@@ -34,6 +34,7 @@ export function Invoice({
           <span>التاريخ: {new Date(order.createdAt).toLocaleString('ar')}</span>
           <span>الزبون: {order.customerName}</span>
           <span dir="ltr">واتساب: {order.customerPhone}</span>
+          {order.customerEmail ? <span dir="ltr">حساب الزبون: {order.customerEmail}</span> : null}
           <span>الحالة: {ORDER_STATUS_LABELS[order.status] ?? order.status}</span>
           {order.paidViaWallet ? <span>✅ مدفوع من المحفظة</span> : null}
         </div>

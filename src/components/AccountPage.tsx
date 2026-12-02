@@ -173,7 +173,7 @@ export function AccountPage({
                       <td>{new Date(o.createdAt).toLocaleDateString('ar')}</td>
                       <td>
                         {formatUsd(o.totalUsd)}
-                        {o.totalSdg != null ? <div style={{ fontSize: 11, color: '#94a3b8' }}>≈ {formatSdg(o.totalSdg)}</div> : null}
+                        {o.totalSdg != null ? <div style={{ fontSize: 11, color: '#a3b1c2' }}>≈ {formatSdg(o.totalSdg)}</div> : null}
                         {paidMap[o.id] ? <div style={{ fontSize: 11, color: '#22c55e' }}>مدفوع من المحفظة</div> : null}
                       </td>
                       <td>{ORDER_STATUS_LABELS[o.status] ?? o.status}</td>

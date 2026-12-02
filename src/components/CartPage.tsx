@@ -17,6 +17,7 @@ export function CartPage({
   onRemove,
   onClear,
   onBack,
+  onGoLogin,
   onGoWallet,
   onGoTrack,
 }: {
@@ -29,6 +30,7 @@ export function CartPage({
   onRemove: (slug: string, note: string) => void
   onClear: () => void
   onBack: () => void
+  onGoLogin: () => void
   onGoWallet: () => void
   onGoTrack: (num: string) => void
 }) {
@@ -50,6 +52,8 @@ export function CartPage({
   const [placeError, setPlaceError] = useState('')
   const [balance, setBalance] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
+  const [loginBusy, setLoginBusy] = useState(false)
+  const [loginError, setLoginError] = useState('')
 
   // كود الخصم: يُتحقق منه خادمياً (validate_discount_code) ويُخصم من الإجمالي
   const [discountInput, setDiscountInput] = useState('')
@@ -146,9 +150,39 @@ export function CartPage({
   }, [user])
 
   const phoneDigits = custPhone.replace(/[^\d]/g, '')
-  const canConfirm = custName.trim().length >= 2 && phoneDigits.length >= 9 && !placing
+  const canConfirm = user != null && custName.trim().length >= 2 && phoneDigits.length >= 9 && !placing
   const canPayWallet =
     user != null && effUsd > 0 && balance != null && balance >= effUsd && !placing
+
+  /** حفظ وجهة العودة إلى السلة قبل مغادرة صفحة الدخول
+   * (يقرأها App عند حدث SIGNED_IN ويعيد الزبون إلى السلة) */
+  const rememberCartReturn = () => {
+    try {
+      localStorage.setItem('alruwad-return-to', '/cart')
+    } catch {
+      /* تجاهل — العودة للسلة ميزة إضافية فقط */
+    }
+  }
+
+  /** الدخول بجوجل مباشرة من السلة — بعد الدخول يعود الزبون إلى السلة */
+  const loginWithGoogle = async () => {
+    if (!supabase) return
+    rememberCartReturn()
+    setLoginBusy(true)
+    setLoginError('')
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: 'https://alrwad-shop.vercel.app/' },
+    })
+    setLoginBusy(false)
+    if (error) setLoginError('تسجيل الدخول بجوجل غير مفعّل بعد — جرّب البريد الإلكتروني.')
+  }
+
+  /** الدخول بالإيميل: إلى صفحة الدخول (فيها نموذج البريد) ثم عودة للسلة */
+  const goEmailLogin = () => {
+    rememberCartReturn()
+    onGoLogin()
+  }
 
   const buildItems = (): OrderItem[] =>
     lines
@@ -166,7 +200,8 @@ export function CartPage({
       .filter((x): x is OrderItem => x !== null)
 
   const confirmOrder = async () => {
-    if (!canConfirm) return
+    // لا طلب بلا مستخدم مسجَّل — اللوحة نفسها لا تظهر للضيف، وهذا حاجز ثانٍ
+    if (!canConfirm || !user) return
     setPlacing(true)
     setPlaceError('')
     const res = await submitOrder({
@@ -175,7 +210,8 @@ export function CartPage({
       items: buildItems(),
       totalUsd: effUsd,
       totalSdg: effSdg,
-      userId: user?.id ?? null,
+      userId: user.id,
+      customerEmail: user.email ?? null,
       discountCode,
       discountUsd,
     })
@@ -202,6 +238,7 @@ export function CartPage({
       totalUsd: effUsd,
       totalSdg: effSdg,
       userId: user.id,
+      customerEmail: user.email ?? null,
       discountCode,
       discountUsd,
     })
@@ -307,7 +344,7 @@ export function CartPage({
                   {lineUsd != null ? priceMain(lineUsd, 'exact', currency, settings.exchangeRate) : '—'}
                   {(() => {
                     const sub = lineUsd != null ? priceSub(lineUsd, 'exact', currency, settings.exchangeRate) : null
-                    return sub ? <div style={{ fontSize: 11, color: '#94a3b8' }}>{sub}</div> : null
+                    return sub ? <div style={{ fontSize: 11, color: '#a3b1c2' }}>{sub}</div> : null
                   })()}
                 </div>
               </div>
@@ -408,7 +445,7 @@ export function CartPage({
                   رصيدك لا يكفي لهذا الطلب.{' '}
                   <button
                     onClick={onGoWallet}
-                    style={{ background: 'none', border: 'none', color: '#00d4ff', fontWeight: 700, fontSize: 14, padding: 0 }}
+                    style={{ background: 'none', border: 'none', color: '#38bdf8', fontWeight: 700, fontSize: 14, padding: 0 }}
                   >
                     اشحن محفظتك
                   </button>
@@ -417,18 +454,39 @@ export function CartPage({
             </div>
           ) : null}
 
-          <div className="panel" style={{ marginTop: 16 }}>
-            <h3>تأكيد الطلب</h3>
-            <p className="muted">أدخل اسمك ورقم واتساب ليتم تسجيل طلبك في المتجر، وسنراسلك للتأكيد والدفع.</p>
-            {placeError ? <div className="error">{placeError}</div> : null}
-            <div className="form-grid two">
-              <div className="field"><label>الاسم *</label><input onChange={(e) => setCustName(e.target.value)} placeholder="اسمك الكامل" value={custName} /></div>
-              <div className="field"><label>رقم الواتساب *</label><input dir="ltr" inputMode="tel" onChange={(e) => setCustPhone(e.target.value)} placeholder="مثال: 2499XXXXXXXX" value={custPhone} /></div>
+          {!user ? (
+            <div className="panel" style={{ marginTop: 16 }}>
+              <h3>🔐 سجّل الدخول لإتمام الطلب</h3>
+              <p className="muted">
+                إتمام الطلب يتطلب تسجيل الدخول بحسابك — حتى نعرف صاحب كل طلب ونحميك من الاحتيال.
+                التصفح والسلة مفتوحان للجميع، لكن تأكيد الطلب للمستخدمين المسجَّلين فقط.
+              </p>
+              {loginError ? <div className="error">{loginError}</div> : null}
+              <button className="btn btn-primary btn-block" disabled={loginBusy} onClick={() => void loginWithGoogle()}>
+                {loginBusy ? 'جارٍ التحويل…' : 'المتابعة مع Google'}
+              </button>
+              <div className="login-divider" style={{ textAlign: 'center' }}>أو</div>
+              <button className="btn btn-block" disabled={loginBusy} onClick={goEmailLogin}>
+                الدخول بالبريد الإلكتروني
+              </button>
+              <p className="muted" style={{ marginTop: 12 }}>
+                بعد تسجيل الدخول تعود إلى هذه السلة مباشرة لتأكيد طلبك.
+              </p>
             </div>
-            <button className="btn btn-primary btn-block" disabled={!canConfirm} onClick={() => void confirmOrder()} style={{ marginTop: 12 }}>
-              {placing ? 'جارٍ تأكيد الطلب…' : 'تأكيد الطلب'}
-            </button>
-          </div>
+          ) : (
+            <div className="panel" style={{ marginTop: 16 }}>
+              <h3>تأكيد الطلب</h3>
+              <p className="muted">أدخل اسمك ورقم واتساب ليتم تسجيل طلبك في المتجر، وسنراسلك للتأكيد والدفع.</p>
+              {placeError ? <div className="error">{placeError}</div> : null}
+              <div className="form-grid two">
+                <div className="field"><label>الاسم *</label><input onChange={(e) => setCustName(e.target.value)} placeholder="اسمك الكامل" value={custName} /></div>
+                <div className="field"><label>رقم الواتساب *</label><input dir="ltr" inputMode="tel" onChange={(e) => setCustPhone(e.target.value)} placeholder="مثال: 2499XXXXXXXX" value={custPhone} /></div>
+              </div>
+              <button className="btn btn-primary btn-block" disabled={!canConfirm} onClick={() => void confirmOrder()} style={{ marginTop: 12 }}>
+                {placing ? 'جارٍ تأكيد الطلب…' : 'تأكيد الطلب'}
+              </button>
+            </div>
+          )}
 
           <div style={{ marginTop: 10 }}>
             <button className="btn btn-danger btn-block" onClick={onClear}>إفراغ السلة</button>

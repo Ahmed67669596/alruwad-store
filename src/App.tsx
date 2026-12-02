@@ -95,8 +95,22 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return
     void supabase.auth.getSession().then(({ data: s }) => setUser(s.session?.user ?? null))
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
+      // بعد تسجيل الدخول: إن كان الزبون قادماً من السلة لإتمام طلب، أعِده إليها.
+      // المفتاح يُضبط من السلة قبل الذهاب لصفحة الدخول، ويُمسح بعد قراءته؛
+      // يُحترم فقط عند حدث SIGNED_IN (لا عند استعادة جلسة قديمة).
+      if (event === 'SIGNED_IN') {
+        try {
+          const rt = localStorage.getItem('alruwad-return-to')
+          if (rt === '/cart') {
+            localStorage.removeItem('alruwad-return-to')
+            go('/cart')
+          }
+        } catch {
+          /* تجاهل — العودة للسلة ميزة إضافية فقط */
+        }
+      }
     })
     return () => sub.subscription.unsubscribe()
   }, [])
@@ -407,6 +421,7 @@ export default function App() {
           lines={cart}
           onBack={() => go('/shop')}
           onClear={() => updateCart([])}
+          onGoLogin={() => go('/login')}
           onGoWallet={() => go('/wallet')}
           onGoTrack={(num) => goTrack(num)}
           onQty={(slug, note, qty) => updateCart(setQty(cart, slug, note, qty))}
