@@ -119,41 +119,46 @@ export async function loadStoreData(): Promise<StoreData> {
     live: false,
   }
   if (!supabaseConfigured || !supabase) return fallback
-  // محاولتان بدل واحدة: الشبكات البطيئة تفشل الطلب الأول أحياناً فينعيد المحاولة بعد ثانيتين قبل عرض وضع عدم الاتصال
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const [pRes, cRes, aRes, sRes] = await Promise.all([
-        supabase.from('products').select('*').eq('visible', true).order('sort_order'),
-        supabase.from('categories').select('*').order('sort_order'),
-        supabase.from('announcements').select('*').eq('active', true).order('sort_order'),
-        supabase.from('settings').select('key, value'),
-      ])
-      if (pRes.error || cRes.error || aRes.error || sRes.error) {
-        if (attempt === 0) {
-          await new Promise((r) => setTimeout(r, 2000))
-          continue
-        }
-        return fallback
+  const db = supabase
+  // كل استعلام بمحاولاته الخاصة (3 محاولات بفاصل ثانيتين): على الشبكات المتقطعة قد يفشل استعلام واحد بينما تنجح البقية، فلا نلغي كل البيانات الحية بسببه.
+  async function fetchWithRetry(fn: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<{ data: unknown; error: unknown }> {
+    let last: { data: unknown; error: unknown } = { data: null, error: new Error('no attempt') }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fn()
+        if (!res.error) return res
+        last = res
+      } catch (e) {
+        last = { data: null, error: e }
       }
-      return {
-        products: (pRes.data ?? []).map(rowToProduct),
-        categories: (cRes.data ?? []).map(rowToCategory),
-        announcements: (aRes.data ?? []).map((r) => ({
-          id: String(r.id),
-          text: String(r.text),
-          active: Boolean(r.active),
-          sortOrder: Number(r.sort_order ?? 0),
-        })),
-        settings: settingsFromRows((sRes.data ?? []) as { key: string; value: string }[]),
-        live: true,
-      }
-    } catch {
-      if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 2000))
-        continue
-      }
-      return fallback
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 2000))
     }
+    return last
   }
-  return fallback
+  const [pRes, cRes, aRes, sRes] = await Promise.all([
+    fetchWithRetry(() => db.from('products').select('*').eq('visible', true).order('sort_order')),
+    fetchWithRetry(() => db.from('categories').select('*').order('sort_order')),
+    fetchWithRetry(() => db.from('announcements').select('*').eq('active', true).order('sort_order')),
+    fetchWithRetry(() => db.from('settings').select('key, value')),
+  ])
+  // المنتجات أساسية: فشلها يعني وضع عدم الاتصال. أما الفئات والإعلانات والإعدادات فتسقط على النسخة الاحتياطية دون إلغاء البيانات الحية.
+  if (pRes.error || !pRes.data) return fallback
+  const pRows = (pRes.data as Record<string, unknown>[]) ?? []
+  const cRows = (cRes.data as Record<string, unknown>[] | null) ?? []
+  const aRows = (aRes.data as Record<string, unknown>[] | null) ?? []
+  return {
+    products: pRows.map(rowToProduct),
+    categories: cRes.error || !cRes.data ? seedCategories : cRows.map(rowToCategory),
+    announcements:
+      aRes.error || !aRes.data
+        ? seedAnnouncements
+        : aRows.map((r) => ({
+            id: String(r.id),
+            text: String(r.text),
+            active: Boolean(r.active),
+            sortOrder: Number(r.sort_order ?? 0),
+          })),
+    settings: sRes.error || !sRes.data ? seedSettings : settingsFromRows((sRes.data ?? []) as { key: string; value: string }[]),
+    live: true,
+  }
 }
