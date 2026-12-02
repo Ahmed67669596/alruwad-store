@@ -119,27 +119,41 @@ export async function loadStoreData(): Promise<StoreData> {
     live: false,
   }
   if (!supabaseConfigured || !supabase) return fallback
-  try {
-    const [pRes, cRes, aRes, sRes] = await Promise.all([
-      supabase.from('products').select('*').eq('visible', true).order('sort_order'),
-      supabase.from('categories').select('*').order('sort_order'),
-      supabase.from('announcements').select('*').eq('active', true).order('sort_order'),
-      supabase.from('settings').select('key, value'),
-    ])
-    if (pRes.error || cRes.error || aRes.error || sRes.error) return fallback
-    return {
-      products: (pRes.data ?? []).map(rowToProduct),
-      categories: (cRes.data ?? []).map(rowToCategory),
-      announcements: (aRes.data ?? []).map((r) => ({
-        id: String(r.id),
-        text: String(r.text),
-        active: Boolean(r.active),
-        sortOrder: Number(r.sort_order ?? 0),
-      })),
-      settings: settingsFromRows((sRes.data ?? []) as { key: string; value: string }[]),
-      live: true,
+  // محاولتان بدل واحدة: الشبكات البطيئة تفشل الطلب الأول أحياناً فينعيد المحاولة بعد ثانيتين قبل عرض وضع عدم الاتصال
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const [pRes, cRes, aRes, sRes] = await Promise.all([
+        supabase.from('products').select('*').eq('visible', true).order('sort_order'),
+        supabase.from('categories').select('*').order('sort_order'),
+        supabase.from('announcements').select('*').eq('active', true).order('sort_order'),
+        supabase.from('settings').select('key, value'),
+      ])
+      if (pRes.error || cRes.error || aRes.error || sRes.error) {
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 2000))
+          continue
+        }
+        return fallback
+      }
+      return {
+        products: (pRes.data ?? []).map(rowToProduct),
+        categories: (cRes.data ?? []).map(rowToCategory),
+        announcements: (aRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          text: String(r.text),
+          active: Boolean(r.active),
+          sortOrder: Number(r.sort_order ?? 0),
+        })),
+        settings: settingsFromRows((sRes.data ?? []) as { key: string; value: string }[]),
+        live: true,
+      }
+    } catch {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2000))
+        continue
+      }
+      return fallback
     }
-  } catch {
-    return fallback
   }
+  return fallback
 }

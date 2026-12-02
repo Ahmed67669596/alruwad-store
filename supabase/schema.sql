@@ -149,9 +149,14 @@ grant select, insert on public.admin_log to anon;
 grant select, insert, update, delete on public.merchants to anon;
 grant select, insert, update, delete on public.orders to anon;
 grant select, insert, update, delete on public.profiles to anon;
+grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.wallets to anon;
+grant select on public.wallets to authenticated;
 grant select, insert, update, delete on public.wallet_topups to anon;
+grant select, insert on public.wallet_topups to authenticated;
 grant select, insert, update, delete on public.topup_codes to anon;
+grant select on public.topup_codes to authenticated;
+grant select, insert on public.orders to authenticated;
 -- admin_sessions / merchant_sessions: بلا أي منح — تُداران عبر الدوال فقط.
 
 -- ---------- دالة التحقق من جلسة الأدمن ----------

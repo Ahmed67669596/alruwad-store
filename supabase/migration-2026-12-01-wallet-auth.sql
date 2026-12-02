@@ -42,8 +42,11 @@ alter table orders add column if not exists paid_via_wallet boolean not null def
 
 -- ---------- منح الصلاحيات (RLS وحدها لا تكفي) ----------
 grant select, insert, update, delete on public.profiles to anon;
+grant select, insert, update, delete on public.profiles to authenticated;
 grant select, insert, update, delete on public.wallets to anon;
+grant select on public.wallets to authenticated;
 grant select, insert, update, delete on public.wallet_topups to anon;
+grant select, insert on public.wallet_topups to authenticated;
 
 -- ---------- إنشاء الملف والمحفظة تلقائياً عند تسجيل مستخدم جديد ----------
 create or replace function handle_new_user()
@@ -207,6 +210,8 @@ create table if not exists topup_codes (
 );
 
 grant select, insert, update, delete on public.topup_codes to anon;
+grant select on public.topup_codes to authenticated;
+grant select, insert on public.orders to authenticated;
 
 alter table topup_codes enable row level security;
 
