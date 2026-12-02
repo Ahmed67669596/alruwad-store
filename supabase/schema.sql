@@ -142,9 +142,13 @@ alter table orders add column if not exists paid_via_wallet boolean not null def
 
 -- ---------- منح الصلاحيات (RLS وحدها لا تكفي) ----------
 grant select, insert, update, delete on public.categories to anon;
+grant select on public.categories to authenticated;
 grant select, insert, update, delete on public.products to anon;
+grant select on public.products to authenticated;
 grant select, insert, update, delete on public.settings to anon;
+grant select on public.settings to authenticated;
 grant select, insert, update, delete on public.announcements to anon;
+grant select on public.announcements to authenticated;
 grant select, insert on public.admin_log to anon;
 grant select, insert, update, delete on public.merchants to anon;
 grant select, insert, update, delete on public.orders to anon;
