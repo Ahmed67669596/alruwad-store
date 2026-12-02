@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { AccountPage } from './components/AccountPage'
 import { CartPage } from './components/CartPage'
@@ -15,6 +16,26 @@ import { loadStoreData, loadWishlistIds, setWishlisted, type StoreData } from '.
 import { messengerLink, waLink } from './lib/format'
 import { supabase } from './lib/supabase'
 import type { CartLine } from './lib/types'
+
+/* أيقونات الشريط السفلي — مرسومة بخط رفيع (outline) بأسلوب راية شوب،
+   بألوان هوية الرواد شوب (تورث لون الزر: خافتة عند عدم النشاط، سماوية عند النشاط) */
+function NavSvg({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  )
+}
 
 type Route =
   | { name: 'home' }
@@ -409,23 +430,53 @@ export default function App() {
 
       <nav className="bottom-nav">
         <button className={route.name === 'home' ? 'active' : ''} onClick={() => go('/')}>
-          <span>🏠</span>
+          <span>
+            <NavSvg>
+              <path d="m3 9.5 9-7 9 7V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+              <path d="M9 22v-9h6v9" />
+            </NavSvg>
+          </span>
           الرئيسية
         </button>
         <button className={route.name === 'shop' ? 'active' : ''} onClick={() => openShop('all')}>
-          <span>▦</span>
+          <span>
+            <NavSvg>
+              <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+              <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+              <path d="M2 7h20" />
+              <path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 10 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 6 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 2 12V7" />
+            </NavSvg>
+          </span>
           المتجر
         </button>
         <button className={route.name === 'cart' ? 'active' : ''} onClick={() => go('/cart')}>
-          <span>🛒{count > 0 ? <i className="nav-count">{count}</i> : null}</span>
+          <span>
+            <NavSvg>
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </NavSvg>
+            {count > 0 ? <i className="nav-count">{count}</i> : null}
+          </span>
           السلة
         </button>
         <button className={route.name === 'wallet' ? 'active' : ''} onClick={() => go('/wallet')}>
-          <span>💳</span>
+          <span>
+            <NavSvg>
+              <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+              <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+              <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+            </NavSvg>
+          </span>
           المحفظة
         </button>
         <button onClick={() => setContactOpen(true)}>
-          <span>💬</span>
+          <span>
+            <NavSvg>
+              <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+            </NavSvg>
+          </span>
           تواصل
         </button>
       </nav>

@@ -523,12 +523,20 @@ input, select, textarea { font-family: inherit; }
   padding: 6px 0;
   position: relative;
 }
-.bottom-nav button span { font-size: 20px; line-height: 1; position: relative; }
+.bottom-nav button span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+.bottom-nav button span svg { width: 24px; height: 24px; display: block; }
 .bottom-nav button.active { color: var(--neon); }
 .nav-count {
   position: absolute;
-  top: -8px;
-  inset-inline-start: -12px;
+  top: -5px;
+  inset-inline-start: 3px;
   background: var(--neon);
   color: #001018;
   font-style: normal;
@@ -1194,6 +1202,11 @@ input, select, textarea { font-family: inherit; }
     linear-gradient(90deg, rgba(0, 212, 255, 0.7), rgba(139, 92, 246, 0.7)) border-box;
 }
 .app .bottom-nav button.active { text-shadow: 0 0 14px rgba(0, 212, 255, 0.6); }
+/* العنصر النشط داخل حبّة مستديرة بتدرج توقيعي خفيف (لا أخضر الراية أبداً) */
+.app .bottom-nav button.active span {
+  background: linear-gradient(90deg, rgba(0, 212, 255, 0.18), rgba(139, 92, 246, 0.18));
+  box-shadow: 0 0 16px rgba(0, 212, 255, 0.25);
+}
 
 /* --- الفوتر: خط علوي متدرج --- */
 .app .footer {
