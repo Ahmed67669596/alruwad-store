@@ -31,7 +31,7 @@ export const seedProducts: Product[] = [
     "category": "ai",
     "description": "اشتراك Claude Pro الشهري من Anthropic: مساعد ذكي قوي للكتابة والتحليل والبرمجة بحدود استخدام موسّعة.",
     "id": "2",
-    "imageUrl": "https://cdn.simpleicons.org/anthropic",
+    "imageUrl": "https://alrwad-shop.vercel.app/products/claude.svg",
     "markClass": "claude",
     "markLetter": "C",
     "nameAr": "كلود برو",
